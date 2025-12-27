@@ -1,1 +1,7 @@
 project_id = "afyiqhopvzhevzhqjwif"
+
+[functions.get-mapbox-token]
+verify_jwt = false
+
+[functions.truck-route]
+verify_jwt = false
