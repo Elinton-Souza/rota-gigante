@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 
 interface Veiculo {
   id: string;
-  user_id: string;
   nome_veiculo: string | null;
   altura: number | null;
   largura: number | null;
@@ -51,7 +50,7 @@ export function useVeiculo() {
       const { data, error } = await supabase
         .from('perfil_veiculo')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('id', user.id)
         .maybeSingle();
 
       if (error) {
@@ -77,30 +76,14 @@ export function useVeiculo() {
     setIsUpdating(true);
 
     try {
-      if (veiculo) {
-        // Update existing
-        const { error } = await supabase
-          .from('perfil_veiculo')
-          .update(data)
-          .eq('id', veiculo.id);
+      const { error } = await supabase
+        .from('perfil_veiculo')
+        .upsert({ id: user.id, ...data });
 
-        if (error) throw error;
+      if (error) throw error;
 
-        setVeiculo({ ...veiculo, ...data, updated_at: new Date().toISOString() });
-        toast.success('Veículo atualizado!');
-      } else {
-        // Create new
-        const { data: newVeiculo, error } = await supabase
-          .from('perfil_veiculo')
-          .insert({ user_id: user.id, ...data })
-          .select()
-          .single();
-
-        if (error) throw error;
-
-        setVeiculo(newVeiculo);
-        toast.success('Veículo cadastrado!');
-      }
+      setVeiculo({ id: user.id, ...data, created_at: veiculo?.created_at ?? new Date().toISOString(), updated_at: new Date().toISOString() } as Veiculo);
+      toast.success('Perfil do veículo salvo!');
     } catch (err) {
       console.error('Failed to save veiculo:', err);
       toast.error('Erro ao salvar veículo');
@@ -116,7 +99,7 @@ export function useVeiculo() {
       const { error } = await supabase
         .from('perfil_veiculo')
         .delete()
-        .eq('id', veiculo.id);
+        .eq('id', user.id);
 
       if (error) throw error;
 

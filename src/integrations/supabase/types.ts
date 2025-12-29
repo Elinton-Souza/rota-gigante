@@ -66,21 +66,19 @@ export type Database = {
           peso: number | null
           tipo_carga: string | null
           updated_at: string | null
-          user_id: string
         }
         Insert: {
           altura?: number | null
           comprimento?: number | null
           consumo_combustivel?: number | null
           created_at?: string | null
-          id?: string
+          id: string
           largura?: number | null
           nome_veiculo?: string | null
           numero_eixos?: number | null
           peso?: number | null
           tipo_carga?: string | null
           updated_at?: string | null
-          user_id: string
         }
         Update: {
           altura?: number | null
@@ -94,7 +92,6 @@ export type Database = {
           peso?: number | null
           tipo_carga?: string | null
           updated_at?: string | null
-          user_id?: string
         }
         Relationships: []
       }
