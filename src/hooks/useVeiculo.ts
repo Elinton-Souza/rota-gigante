@@ -50,8 +50,7 @@ export function useVeiculo() {
       const { data, error } = await supabase
         .from('perfil_veiculo')
         .select('*')
-        .eq('id', user.id)
-        .maybeSingle();
+        .maybeSingle(); // RLS filtra automaticamente pelo usuário
 
       if (error) {
         console.error('Error fetching veiculo:', error);
