@@ -4,10 +4,8 @@ import { Search, Navigation, Clock, MapPin, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDrivingTime } from '@/hooks/useDrivingTime';
-import { useVeiculo } from '@/hooks/useVeiculo';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-
 interface RouteData {
   distance: number;
   duration: number;
@@ -29,7 +27,6 @@ const DestinationCard: React.FC<DestinationCardProps> = ({
   const [destination, setDestination] = useState('');
   const [isCalculating, setIsCalculating] = useState(false);
   const { isDriving, drivingMinutes, remainingMinutes, progress, isOvertime, startDriving, stopDriving } = useDrivingTime();
-  const { veiculo } = useVeiculo();
 
   const formatTime = (minutes: number) => {
     const hours = Math.floor(minutes / 60);
@@ -88,14 +85,11 @@ const DestinationCard: React.FC<DestinationCardProps> = ({
         return;
       }
 
+      // Dimensões do veículo são buscadas diretamente do banco pela Edge Function
       const { data, error } = await supabase.functions.invoke('truck-route', {
         body: {
           origin: userLocation,
           destination: destCoords,
-          vehicleHeight: veiculo?.altura,
-          vehicleWidth: veiculo?.largura,
-          vehicleWeight: veiculo?.peso,
-          vehicleLength: veiculo?.comprimento,
         },
       });
 

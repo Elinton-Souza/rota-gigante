@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -8,10 +9,6 @@ const corsHeaders = {
 interface RouteRequest {
   origin: { lat: number; lng: number };
   destination: { lat: number; lng: number };
-  vehicleHeight?: number; // meters
-  vehicleWidth?: number;  // meters  
-  vehicleWeight?: number; // kg
-  vehicleLength?: number; // meters
 }
 
 serve(async (req) => {
@@ -31,8 +28,35 @@ serve(async (req) => {
       );
     }
 
+    // Criar cliente Supabase autenticado com o token do usuário
+    const authHeader = req.headers.get('Authorization');
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+    
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader! } },
+    });
+
+    // Buscar perfil do veículo do banco (RLS filtra pelo usuário)
+    const { data: perfil, error: perfilError } = await supabase
+      .from('perfil_veiculo')
+      .select('altura, largura, peso, comprimento')
+      .maybeSingle();
+
+    if (perfilError) {
+      console.error('Erro ao buscar perfil do veículo:', perfilError);
+    }
+
+    console.log('Perfil do veículo:', perfil);
+
     const body: RouteRequest = await req.json();
-    const { origin, destination, vehicleHeight, vehicleWidth, vehicleWeight, vehicleLength } = body;
+    const { origin, destination } = body;
+
+    // Usar dimensões do banco
+    const vehicleHeight = perfil?.altura;
+    const vehicleWidth = perfil?.largura;
+    const vehicleWeight = perfil?.peso;
+    const vehicleLength = perfil?.comprimento;
 
     console.log('Route request:', { origin, destination, vehicleHeight, vehicleWidth, vehicleWeight, vehicleLength });
 
@@ -49,7 +73,7 @@ serve(async (req) => {
       annotations: 'maxspeed,congestion',
     });
 
-    // Add vehicle restrictions if provided
+    // Add vehicle restrictions if available in database
     if (vehicleHeight) {
       params.append('max_height', vehicleHeight.toString());
     }
