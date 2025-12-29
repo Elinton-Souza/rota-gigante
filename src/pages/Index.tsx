@@ -126,12 +126,6 @@ const Index: React.FC = () => {
             onStartNavigation={handleStartNavigation}
             onStopNavigation={handleStopNavigation}
             userLocation={userLocation}
-            vehicleConfig={{
-              height: profile?.vehicle_height,
-              width: profile?.vehicle_width,
-              weight: profile?.vehicle_weight,
-              length: profile?.vehicle_length,
-            }}
           />
         )}
 

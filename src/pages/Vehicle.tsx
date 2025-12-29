@@ -1,18 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Truck, Ruler, Weight, Box, Save, Fuel, ArrowUp, ArrowLeftRight, MoveHorizontal, ShieldCheck, Check, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Truck, Ruler, Weight, Box, Save, Fuel, ArrowUp, ArrowLeftRight, MoveHorizontal, ShieldCheck, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useProfile } from '@/hooks/useProfile';
-import { toast } from 'sonner';
-import type { Database } from '@/integrations/supabase/types';
+import { useVeiculo } from '@/hooks/useVeiculo';
 
-type CargoType = Database['public']['Enums']['cargo_type'];
-
-const cargoTypes: { value: CargoType; label: string; icon: string }[] = [
+const cargoTypes = [
   { value: 'comum', label: 'Carga Comum', icon: '📦' },
   { value: 'perigosa', label: 'Carga Perigosa', icon: '☢️' },
   { value: 'inflamavel', label: 'Carga Inflamável', icon: '🔥' },
@@ -22,52 +18,46 @@ const cargoTypes: { value: CargoType; label: string; icon: string }[] = [
 
 const Vehicle: React.FC = () => {
   const navigate = useNavigate();
-  const { profile, updateProfile, isUpdating, isLoading } = useProfile();
+  const { veiculo, saveVeiculo, isUpdating, isLoading } = useVeiculo();
 
   const [vehicleName, setVehicleName] = useState('');
   const [height, setHeight] = useState('');
   const [width, setWidth] = useState('');
   const [length, setLength] = useState('');
   const [weight, setWeight] = useState('');
-  const [cargoType, setCargoType] = useState<CargoType>('comum');
+  const [cargoType, setCargoType] = useState('comum');
   const [axleCount, setAxleCount] = useState('2');
   const [fuelConsumption, setFuelConsumption] = useState('');
   const [showSuccess, setShowSuccess] = useState(false);
 
   useEffect(() => {
-    if (profile) {
-      setVehicleName(profile.vehicle_name || '');
-      setHeight(profile.vehicle_height?.toString() || '');
-      setWidth(profile.vehicle_width?.toString() || '');
-      setLength(profile.vehicle_length?.toString() || '');
-      setWeight(profile.vehicle_weight?.toString() || '');
-      setCargoType(profile.cargo_type || 'comum');
-      setAxleCount(profile.axle_count?.toString() || '2');
-      setFuelConsumption(profile.fuel_consumption?.toString() || '');
+    if (veiculo) {
+      setVehicleName(veiculo.nome_veiculo || '');
+      setHeight(veiculo.altura?.toString() || '');
+      setWidth(veiculo.largura?.toString() || '');
+      setLength(veiculo.comprimento?.toString() || '');
+      setWeight(veiculo.peso?.toString() || '');
+      setCargoType(veiculo.tipo_carga || 'comum');
+      setAxleCount(veiculo.numero_eixos?.toString() || '2');
+      setFuelConsumption(veiculo.consumo_combustivel?.toString() || '');
     }
-  }, [profile]);
+  }, [veiculo]);
 
   const handleNumberInput = (value: string, setter: (v: string) => void) => {
-    // Allow only numbers and comma/dot for decimals
     const sanitized = value.replace(/[^\d.,]/g, '').replace(',', '.');
     setter(sanitized);
   };
 
-  const handleSave = () => {
-    if (!height || !width || !length || !weight) {
-      toast.error('Preencha todas as dimensões do veículo');
-      return;
-    }
-
-    updateProfile({
-      vehicle_name: vehicleName || null,
-      vehicle_height: parseFloat(height),
-      vehicle_width: parseFloat(width),
-      vehicle_length: parseFloat(length),
-      vehicle_weight: parseFloat(weight),
-      cargo_type: cargoType,
-      axle_count: parseInt(axleCount),
-      fuel_consumption: fuelConsumption ? parseFloat(fuelConsumption) : null,
+  const handleSave = async () => {
+    await saveVeiculo({
+      nome_veiculo: vehicleName || null,
+      altura: height ? parseFloat(height) : null,
+      largura: width ? parseFloat(width) : null,
+      comprimento: length ? parseFloat(length) : null,
+      peso: weight ? parseFloat(weight) : null,
+      tipo_carga: cargoType,
+      numero_eixos: parseInt(axleCount),
+      consumo_combustivel: fuelConsumption ? parseFloat(fuelConsumption) : null,
     });
 
     setShowSuccess(true);
@@ -319,7 +309,7 @@ const Vehicle: React.FC = () => {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label className="text-xs">Tipo de Carga</Label>
-              <Select value={cargoType} onValueChange={(v) => setCargoType(v as CargoType)}>
+              <Select value={cargoType} onValueChange={setCargoType}>
                 <SelectTrigger className="h-12">
                   <SelectValue />
                 </SelectTrigger>

@@ -4,6 +4,7 @@ import { Search, Navigation, Clock, MapPin, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDrivingTime } from '@/hooks/useDrivingTime';
+import { useVeiculo } from '@/hooks/useVeiculo';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -17,24 +18,18 @@ interface DestinationCardProps {
   onStartNavigation?: (route: RouteData) => void;
   onStopNavigation?: () => void;
   userLocation?: { lat: number; lng: number };
-  vehicleConfig?: {
-    height?: number | null;
-    width?: number | null;
-    weight?: number | null;
-    length?: number | null;
-  };
 }
 
 const DestinationCard: React.FC<DestinationCardProps> = ({ 
   onStartNavigation, 
   onStopNavigation,
   userLocation,
-  vehicleConfig 
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [destination, setDestination] = useState('');
   const [isCalculating, setIsCalculating] = useState(false);
   const { isDriving, drivingMinutes, remainingMinutes, progress, isOvertime, startDriving, stopDriving } = useDrivingTime();
+  const { veiculo } = useVeiculo();
 
   const formatTime = (minutes: number) => {
     const hours = Math.floor(minutes / 60);
@@ -97,10 +92,10 @@ const DestinationCard: React.FC<DestinationCardProps> = ({
         body: {
           origin: userLocation,
           destination: destCoords,
-          vehicleHeight: vehicleConfig?.height,
-          vehicleWidth: vehicleConfig?.width,
-          vehicleWeight: vehicleConfig?.weight,
-          vehicleLength: vehicleConfig?.length,
+          vehicleHeight: veiculo?.altura,
+          vehicleWidth: veiculo?.largura,
+          vehicleWeight: veiculo?.peso,
+          vehicleLength: veiculo?.comprimento,
         },
       });
 
