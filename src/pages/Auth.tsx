@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { getUserFriendlyError } from '@/lib/errorUtils';
 import { z } from 'zod';
 
 const emailSchema = z.string().email('E-mail inválido');
@@ -95,11 +96,7 @@ const Auth: React.FC = () => {
       if (mode === 'login') {
         const { error } = await signIn(email, password);
         if (error) {
-          if (error.message.includes('Invalid login')) {
-            toast.error('E-mail ou senha incorretos');
-          } else {
-            toast.error(error.message);
-          }
+          toast.error(getUserFriendlyError(error));
         } else {
           toast.success('Bem-vindo de volta!');
           navigate('/');
@@ -107,11 +104,7 @@ const Auth: React.FC = () => {
       } else if (mode === 'register') {
         const { error } = await signUp(email, password, fullName);
         if (error) {
-          if (error.message.includes('already registered')) {
-            toast.error('Este e-mail já está cadastrado');
-          } else {
-            toast.error(error.message);
-          }
+          toast.error(getUserFriendlyError(error));
         } else {
           toast.success('Conta criada com sucesso! Você já pode usar o app.');
           navigate('/');
@@ -124,7 +117,7 @@ const Auth: React.FC = () => {
         
         const { error } = await resetPassword(email);
         if (error) {
-          toast.error(error.message);
+          toast.error(getUserFriendlyError(error));
         } else {
           toast.success('Link de recuperação enviado! Verifique seu e-mail.');
           setMode('login');
