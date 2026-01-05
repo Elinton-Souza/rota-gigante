@@ -28,6 +28,24 @@ export const useProfile = () => {
     enabled: !!user?.id,
   });
 
+  // Query para perfil_veiculo (onde os dados do caminhão são salvos)
+  const { data: veiculo, isLoading: isVeiculoLoading } = useQuery({
+    queryKey: ['perfil_veiculo', user?.id],
+    queryFn: async () => {
+      if (!user?.id) return null;
+      
+      const { data, error } = await supabase
+        .from('perfil_veiculo')
+        .select('altura, largura, comprimento, peso, numero_eixos')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user?.id,
+  });
+
   const updateProfile = useMutation({
     mutationFn: async (updates: ProfileUpdate) => {
       if (!user?.id) throw new Error('Usuário não autenticado');
@@ -51,17 +69,19 @@ export const useProfile = () => {
     },
   });
 
+  // Verifica dados de perfil_veiculo (não profiles)
   const isVehicleConfigured = !!(
-    profile?.vehicle_height &&
-    profile?.vehicle_width &&
-    profile?.vehicle_length &&
-    profile?.vehicle_weight &&
-    profile?.axle_count
+    veiculo?.altura &&
+    veiculo?.largura &&
+    veiculo?.comprimento &&
+    veiculo?.peso &&
+    veiculo?.numero_eixos
   );
 
   return {
     profile,
-    isLoading,
+    veiculo,
+    isLoading: isLoading || isVeiculoLoading,
     error,
     updateProfile: updateProfile.mutate,
     isUpdating: updateProfile.isPending,
