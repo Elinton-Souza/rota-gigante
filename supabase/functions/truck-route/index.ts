@@ -28,23 +28,50 @@ serve(async (req) => {
       );
     }
 
-    // Criar cliente Supabase autenticado com o token do usuário
+    // 1. Validar JWT do usuário
     const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      console.error('Authorization header missing');
+      return new Response(
+        JSON.stringify({ error: 'Authorization header required' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
     
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader! } },
+      global: { headers: { Authorization: authHeader } },
     });
 
-    // Buscar perfil do veículo do banco (RLS filtra pelo usuário)
+    // Validar token e obter usuário
+    const token = authHeader.replace('Bearer ', '');
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+
+    if (authError || !user) {
+      console.error('JWT validation failed:', authError?.message);
+      return new Response(
+        JSON.stringify({ error: 'Token inválido ou expirado' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    console.log('Usuário autenticado:', user.id);
+
+    // 2. Buscar perfil do veículo (obrigatório)
     const { data: perfil, error: perfilError } = await supabase
       .from('perfil_veiculo')
       .select('altura, largura, peso, comprimento')
-      .maybeSingle();
+      .eq('id', user.id)
+      .single();
 
-    if (perfilError) {
-      console.error('Erro ao buscar perfil do veículo:', perfilError);
+    if (perfilError || !perfil) {
+      console.error('Perfil do veículo não encontrado:', perfilError?.message);
+      return new Response(
+        JSON.stringify({ error: 'Perfil do veículo não configurado. Configure as dimensões em Configurações.' }),
+        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     console.log('Perfil do veículo:', perfil);
@@ -52,19 +79,20 @@ serve(async (req) => {
     const body: RouteRequest = await req.json();
     const { origin, destination } = body;
 
-    // Usar dimensões do banco
-    const vehicleHeight = perfil?.altura;
-    const vehicleWidth = perfil?.largura;
-    const vehicleWeight = perfil?.peso;
-    const vehicleLength = perfil?.comprimento;
+    console.log('Route request:', { 
+      origin, 
+      destination, 
+      altura: perfil.altura,
+      largura: perfil.largura,
+      peso: perfil.peso,
+      comprimento: perfil.comprimento
+    });
 
-    console.log('Route request:', { origin, destination, vehicleHeight, vehicleWidth, vehicleWeight, vehicleLength });
-
-    // Build URL with truck profile
+    // 3. Chamar Mapbox com perfil TRUCK (não driving-traffic)
     const coordinates = `${origin.lng},${origin.lat};${destination.lng},${destination.lat}`;
-    let url = `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${coordinates}`;
+    let url = `https://api.mapbox.com/directions/v5/mapbox/truck/${coordinates}`;
     
-    // Add parameters
+    // Parâmetros base
     const params = new URLSearchParams({
       access_token: mapboxToken,
       geometries: 'geojson',
@@ -73,16 +101,19 @@ serve(async (req) => {
       annotations: 'maxspeed,congestion',
     });
 
-    // Add vehicle restrictions if available in database
-    if (vehicleHeight) {
-      params.append('max_height', vehicleHeight.toString());
+    // Adicionar restrições do veículo (parâmetros do Mapbox Truck API)
+    if (perfil.altura) {
+      params.append('height', perfil.altura.toString());
     }
-    if (vehicleWidth) {
-      params.append('max_width', vehicleWidth.toString());
+    if (perfil.largura) {
+      params.append('width', perfil.largura.toString());
     }
-    if (vehicleWeight) {
-      // Mapbox expects weight in metric tons
-      params.append('max_weight', (vehicleWeight / 1000).toString());
+    if (perfil.peso) {
+      // Mapbox espera peso em toneladas métricas
+      params.append('weight', (perfil.peso / 1000).toString());
+    }
+    if (perfil.comprimento) {
+      params.append('length', perfil.comprimento.toString());
     }
 
     url += `?${params.toString()}`;
