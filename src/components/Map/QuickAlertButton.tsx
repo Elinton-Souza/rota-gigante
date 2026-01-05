@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { getUserFriendlyError } from '@/lib/errorUtils';
 import type { Database } from '@/integrations/supabase/types';
 
 type AlertType = Database['public']['Enums']['alert_type'];
@@ -59,8 +60,8 @@ const QuickAlertButton: React.FC<QuickAlertButtonProps> = ({ userLocation }) => 
 
       toast.success('Alerta enviado! Obrigado por contribuir.');
       setIsOpen(false);
-    } catch (error: any) {
-      toast.error('Erro ao enviar alerta: ' + error.message);
+    } catch (error: unknown) {
+      toast.error(getUserFriendlyError(error));
     } finally {
       setIsSubmitting(false);
     }

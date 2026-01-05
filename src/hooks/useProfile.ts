@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { getUserFriendlyError } from '@/lib/errorUtils';
 import type { Tables, TablesUpdate } from '@/integrations/supabase/types';
 
 type Profile = Tables<'profiles'>;
@@ -66,8 +67,8 @@ export const useProfile = () => {
       queryClient.invalidateQueries({ queryKey: ['profile', user?.id] });
       toast.success('Perfil atualizado com sucesso!');
     },
-    onError: (error) => {
-      toast.error('Erro ao atualizar perfil: ' + error.message);
+    onError: (error: unknown) => {
+      toast.error(getUserFriendlyError(error));
     },
   });
 

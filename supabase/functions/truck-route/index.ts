@@ -11,6 +11,18 @@ interface RouteRequest {
   destination: { lat: number; lng: number };
 }
 
+// Input validation function
+function validateCoordinates(coords: unknown): coords is { lat: number; lng: number } {
+  if (!coords || typeof coords !== 'object') return false;
+  const c = coords as Record<string, unknown>;
+  if (typeof c.lat !== 'number' || typeof c.lng !== 'number') return false;
+  if (c.lat < -90 || c.lat > 90) return false;
+  if (c.lng < -180 || c.lng > 180) return false;
+  if (isNaN(c.lat) || isNaN(c.lng)) return false;
+  if (!isFinite(c.lat) || !isFinite(c.lng)) return false;
+  return true;
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -23,7 +35,7 @@ serve(async (req) => {
     if (!mapboxToken) {
       console.error('MAPBOX_ACCESS_TOKEN not configured');
       return new Response(
-        JSON.stringify({ error: 'Mapbox token not configured' }),
+        JSON.stringify({ error: 'Erro de configuração do servidor' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -33,7 +45,7 @@ serve(async (req) => {
     if (!authHeader) {
       console.error('Authorization header missing');
       return new Response(
-        JSON.stringify({ error: 'Authorization header required' }),
+        JSON.stringify({ error: 'Autenticação necessária' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -59,7 +71,32 @@ serve(async (req) => {
 
     console.log('Usuário autenticado:', user.id);
 
-    // 2. Buscar veículo ATIVO do usuário (obrigatório)
+    // 2. Parse and validate request body
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      console.error('Invalid JSON payload');
+      return new Response(
+        JSON.stringify({ error: 'Dados inválidos' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const requestBody = body as Record<string, unknown>;
+    
+    // Validate coordinates
+    if (!validateCoordinates(requestBody.origin) || !validateCoordinates(requestBody.destination)) {
+      console.error('Invalid coordinates provided:', requestBody);
+      return new Response(
+        JSON.stringify({ error: 'Coordenadas inválidas' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const { origin, destination } = requestBody as RouteRequest;
+
+    // 3. Buscar veículo ATIVO do usuário (obrigatório)
     const { data: perfil, error: perfilError } = await supabase
       .from('perfil_veiculo')
       .select('altura, largura, peso, comprimento')
@@ -84,10 +121,6 @@ serve(async (req) => {
     }
 
     console.log('Perfil do veículo:', perfil);
-
-    const body: RouteRequest = await req.json();
-    const { origin, destination } = body;
-
     console.log('Route request:', { 
       origin, 
       destination, 
@@ -175,9 +208,9 @@ serve(async (req) => {
     );
   } catch (error) {
     console.error('Error in truck-route:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    // Don't expose internal error details to client
     return new Response(
-      JSON.stringify({ error: errorMessage }),
+      JSON.stringify({ error: 'Erro ao calcular rota. Por favor, tente novamente.' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
