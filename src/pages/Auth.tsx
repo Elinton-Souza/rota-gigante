@@ -370,8 +370,9 @@ const Auth: React.FC = () => {
                 <p className="text-sm text-muted-foreground">
                   Não tem uma conta?{' '}
                   <button
+                    type="button"
                     onClick={() => setMode('register')}
-                    className="text-primary font-medium hover:underline"
+                    className="text-primary font-medium hover:underline cursor-pointer"
                   >
                     Cadastre-se
                   </button>
@@ -384,8 +385,9 @@ const Auth: React.FC = () => {
                 <p className="text-sm text-muted-foreground">
                   Já tem uma conta?{' '}
                   <button
+                    type="button"
                     onClick={() => setMode('login')}
-                    className="text-primary font-medium hover:underline"
+                    className="text-primary font-medium hover:underline cursor-pointer"
                   >
                     Entrar
                   </button>
