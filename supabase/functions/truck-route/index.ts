@@ -94,7 +94,8 @@ serve(async (req) => {
       );
     }
 
-    const { origin, destination } = requestBody as RouteRequest;
+    const origin = requestBody.origin as { lat: number; lng: number };
+    const destination = requestBody.destination as { lat: number; lng: number };
 
     // 3. Buscar veículo ATIVO do usuário (obrigatório)
     const { data: perfil, error: perfilError } = await supabase
