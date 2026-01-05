@@ -67,13 +67,21 @@ export function useVeiculo() {
       // Se é o primeiro veículo, marcar como ativo
       const isFirst = veiculos.length === 0;
 
+      // Supabase gera o id automaticamente (gen_random_uuid())
       const { data: newVeiculo, error } = await supabase
         .from('perfil_veiculo')
-        .insert([{
+        .insert({
           user_id: user.id,
-          ...data,
+          nome_veiculo: data.nome_veiculo,
+          altura: data.altura,
+          largura: data.largura,
+          comprimento: data.comprimento,
+          peso: data.peso,
+          tipo_carga: data.tipo_carga,
+          numero_eixos: data.numero_eixos,
+          consumo_combustivel: data.consumo_combustivel,
           ativo: isFirst,
-        }])
+        } as any)
         .select()
         .single();
 

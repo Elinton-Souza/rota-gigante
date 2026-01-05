@@ -59,17 +59,26 @@ serve(async (req) => {
 
     console.log('Usuário autenticado:', user.id);
 
-    // 2. Buscar perfil do veículo (obrigatório)
+    // 2. Buscar veículo ATIVO do usuário (obrigatório)
     const { data: perfil, error: perfilError } = await supabase
       .from('perfil_veiculo')
       .select('altura, largura, peso, comprimento')
-      .eq('id', user.id)
-      .single();
+      .eq('user_id', user.id)
+      .eq('ativo', true)
+      .maybeSingle();
 
-    if (perfilError || !perfil) {
-      console.error('Perfil do veículo não encontrado:', perfilError?.message);
+    if (perfilError) {
+      console.error('Erro ao buscar perfil do veículo:', perfilError.message);
       return new Response(
-        JSON.stringify({ error: 'Perfil do veículo não configurado. Configure as dimensões em Configurações.' }),
+        JSON.stringify({ error: 'Erro ao buscar perfil do veículo.' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (!perfil) {
+      console.log('Nenhum veículo ativo encontrado para o usuário:', user.id);
+      return new Response(
+        JSON.stringify({ error: 'Nenhum veículo ativo. Configure e selecione um veículo em Configurações.' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
