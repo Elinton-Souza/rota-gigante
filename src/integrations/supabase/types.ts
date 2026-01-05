@@ -56,6 +56,7 @@ export type Database = {
       perfil_veiculo: {
         Row: {
           altura: number | null
+          ativo: boolean | null
           comprimento: number | null
           consumo_combustivel: number | null
           created_at: string | null
@@ -66,9 +67,11 @@ export type Database = {
           peso: number | null
           tipo_carga: string | null
           updated_at: string | null
+          user_id: string
         }
         Insert: {
           altura?: number | null
+          ativo?: boolean | null
           comprimento?: number | null
           consumo_combustivel?: number | null
           created_at?: string | null
@@ -79,9 +82,11 @@ export type Database = {
           peso?: number | null
           tipo_carga?: string | null
           updated_at?: string | null
+          user_id: string
         }
         Update: {
           altura?: number | null
+          ativo?: boolean | null
           comprimento?: number | null
           consumo_combustivel?: number | null
           created_at?: string | null
@@ -92,6 +97,7 @@ export type Database = {
           peso?: number | null
           tipo_carga?: string | null
           updated_at?: string | null
+          user_id?: string
         }
         Relationships: []
       }
