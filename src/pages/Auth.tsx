@@ -376,7 +376,11 @@ const Auth: React.FC = () => {
                   Não tem uma conta?{' '}
                   <button
                     type="button"
-                    onClick={() => setMode('register')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setMode('register');
+                    }}
                     className="text-primary font-medium hover:underline cursor-pointer"
                   >
                     Cadastre-se
@@ -391,7 +395,11 @@ const Auth: React.FC = () => {
                   Já tem uma conta?{' '}
                   <button
                     type="button"
-                    onClick={() => setMode('login')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setMode('login');
+                    }}
                     className="text-primary font-medium hover:underline cursor-pointer"
                   >
                     Entrar
