@@ -29,7 +29,7 @@ export const useProfile = () => {
     enabled: !!user?.id,
   });
 
-  // Query para perfil_veiculo (onde os dados do caminhão são salvos)
+  // Query para perfil_veiculo ATIVO (onde os dados do caminhão são salvos)
   const { data: veiculo, isLoading: isVeiculoLoading } = useQuery({
     queryKey: ['perfil_veiculo', user?.id],
     queryFn: async () => {
@@ -38,7 +38,8 @@ export const useProfile = () => {
       const { data, error } = await supabase
         .from('perfil_veiculo')
         .select('altura, largura, comprimento, peso, numero_eixos')
-        .eq('id', user.id)
+        .eq('user_id', user.id)
+        .eq('ativo', true)
         .maybeSingle();
 
       if (error) throw error;

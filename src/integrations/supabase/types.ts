@@ -75,7 +75,7 @@ export type Database = {
           comprimento?: number | null
           consumo_combustivel?: number | null
           created_at?: string | null
-          id: string
+          id?: string
           largura?: number | null
           nome_veiculo?: string | null
           numero_eixos?: number | null
