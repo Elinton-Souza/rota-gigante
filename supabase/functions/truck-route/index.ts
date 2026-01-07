@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -131,35 +131,16 @@ serve(async (req) => {
       comprimento: perfil.comprimento
     });
 
-    // 3. Chamar Mapbox com perfil TRUCK (não driving-traffic)
+    // 3. Chamar Mapbox - usando driving-traffic (truck requer assinatura enterprise)
+    // O perfil do veículo será usado para alertas no frontend
     const coordinates = `${origin.lng},${origin.lat};${destination.lng},${destination.lat}`;
-    let url = `https://api.mapbox.com/directions/v5/mapbox/truck/${coordinates}`;
-    
-    // Parâmetros base
-    const params = new URLSearchParams({
+    const url = `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${coordinates}?` + new URLSearchParams({
       access_token: mapboxToken,
       geometries: 'geojson',
       overview: 'full',
       steps: 'true',
       annotations: 'maxspeed,congestion',
-    });
-
-    // Adicionar restrições do veículo (parâmetros do Mapbox Truck API)
-    if (perfil.altura) {
-      params.append('height', perfil.altura.toString());
-    }
-    if (perfil.largura) {
-      params.append('width', perfil.largura.toString());
-    }
-    if (perfil.peso) {
-      // Mapbox espera peso em toneladas métricas
-      params.append('weight', (perfil.peso / 1000).toString());
-    }
-    if (perfil.comprimento) {
-      params.append('length', perfil.comprimento.toString());
-    }
-
-    url += `?${params.toString()}`;
+    }).toString();
 
     console.log('Calling Mapbox API...');
     
