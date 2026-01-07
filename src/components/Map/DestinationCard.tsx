@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Navigation, Clock, MapPin, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDrivingTime } from '@/hooks/useDrivingTime';
+import { useGeocode, GeocodeSuggestion } from '@/hooks/useGeocode';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+
 interface RouteData {
   distance: number;
   duration: number;
@@ -24,9 +26,42 @@ const DestinationCard: React.FC<DestinationCardProps> = ({
   userLocation,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [destination, setDestination] = useState('');
+  const [selectedDestination, setSelectedDestination] = useState<GeocodeSuggestion | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const { isDriving, drivingMinutes, remainingMinutes, progress, isOvertime, startDriving, stopDriving } = useDrivingTime();
+  
+  const { query, setQuery, suggestions, isLoading, clearSuggestions } = useGeocode({
+    proximity: userLocation,
+    debounceMs: 300,
+  });
+
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current && 
+        !dropdownRef.current.contains(event.target as Node) &&
+        inputRef.current &&
+        !inputRef.current.contains(event.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Show suggestions when we have results and input is focused
+  useEffect(() => {
+    if (suggestions.length > 0 && query.length >= 2) {
+      setShowSuggestions(true);
+    }
+  }, [suggestions, query]);
 
   const formatTime = (minutes: number) => {
     const hours = Math.floor(minutes / 60);
@@ -50,46 +85,48 @@ const DestinationCard: React.FC<DestinationCardProps> = ({
     return `${minutes}min`;
   };
 
-  // Geocode destination using Mapbox Geocoding API via edge function
-  const geocodeDestination = async (query: string): Promise<{ lat: number; lng: number } | null> => {
-    // For demo, use some predefined locations
-    const knownLocations: Record<string, { lat: number; lng: number }> = {
-      'porto de santos': { lat: -23.9542, lng: -46.3339 },
-      'porto de santos, sp': { lat: -23.9542, lng: -46.3339 },
-      'terminal fernandópolis': { lat: -20.2839, lng: -50.2478 },
-      'cd magazine luiza - louveira': { lat: -23.0867, lng: -46.9549 },
-    };
+  const handleSelectSuggestion = (suggestion: GeocodeSuggestion) => {
+    setSelectedDestination(suggestion);
+    setQuery(suggestion.name);
+    setShowSuggestions(false);
+    clearSuggestions();
+  };
 
-    const normalized = query.toLowerCase().trim();
-    if (knownLocations[normalized]) {
-      return knownLocations[normalized];
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setQuery(value);
+    setSelectedDestination(null); // Clear selected when typing
+    if (value.length >= 2) {
+      setShowSuggestions(true);
+    } else {
+      setShowSuggestions(false);
     }
+  };
 
-    // Default to a location if not found (in production, use geocoding API)
-    toast.info('Usando localização aproximada para demonstração');
-    return { lat: -23.5505, lng: -46.6333 }; // São Paulo
+  const handleInputFocus = () => {
+    if (suggestions.length > 0 && query.length >= 2) {
+      setShowSuggestions(true);
+    }
   };
 
   const calculateRoute = async () => {
-    if (!destination || !userLocation) {
+    if (!userLocation) {
       toast.error('Aguarde a localização ser detectada');
+      return;
+    }
+
+    if (!selectedDestination) {
+      toast.error('Selecione um destino da lista');
       return;
     }
 
     setIsCalculating(true);
 
     try {
-      const destCoords = await geocodeDestination(destination);
-      if (!destCoords) {
-        toast.error('Não foi possível encontrar o destino');
-        return;
-      }
-
-      // Dimensões do veículo são buscadas diretamente do banco pela Edge Function
       const { data, error } = await supabase.functions.invoke('truck-route', {
         body: {
           origin: userLocation,
-          destination: destCoords,
+          destination: selectedDestination.coordinates,
         },
       });
 
@@ -123,6 +160,20 @@ const DestinationCard: React.FC<DestinationCardProps> = ({
   const handleStopNavigation = () => {
     stopDriving();
     onStopNavigation?.();
+  };
+
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case 'poi':
+        return '📍';
+      case 'address':
+        return '🏠';
+      case 'locality':
+      case 'place':
+        return '🏙️';
+      default:
+        return '📌';
+    }
   };
 
   return (
@@ -170,17 +221,64 @@ const DestinationCard: React.FC<DestinationCardProps> = ({
 
         {/* Main Content */}
         <div className="px-4 pb-4">
-          {/* Search Input */}
+          {/* Search Input with Suggestions */}
           <div className="relative mb-4">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground z-10" />
+            {isLoading && (
+              <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground animate-spin z-10" />
+            )}
             <Input
+              ref={inputRef}
               type="text"
               placeholder="Para onde você vai?"
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-              className="pl-12 h-14 text-base bg-secondary border-0 rounded-xl"
+              value={query}
+              onChange={handleInputChange}
+              onFocus={handleInputFocus}
+              className="pl-12 pr-10 h-14 text-base bg-secondary border-0 rounded-xl"
               disabled={isDriving}
             />
+
+            {/* Suggestions Dropdown */}
+            <AnimatePresence>
+              {showSuggestions && !isDriving && (
+                <motion.div
+                  ref={dropdownRef}
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute top-full left-0 right-0 mt-2 bg-card rounded-xl shadow-lg border border-border overflow-hidden z-20"
+                >
+                  {isLoading ? (
+                    <div className="p-4 text-center text-muted-foreground text-sm">
+                      <Loader2 className="h-4 w-4 animate-spin inline mr-2" />
+                      Buscando...
+                    </div>
+                  ) : suggestions.length > 0 ? (
+                    <ul className="max-h-64 overflow-y-auto">
+                      {suggestions.map((suggestion) => (
+                        <li key={suggestion.id}>
+                          <button
+                            onClick={() => handleSelectSuggestion(suggestion)}
+                            className="w-full flex items-start gap-3 p-3 hover:bg-accent transition-colors text-left"
+                          >
+                            <span className="text-lg mt-0.5">{getTypeIcon(suggestion.type)}</span>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-foreground truncate">{suggestion.name}</p>
+                              <p className="text-xs text-muted-foreground truncate">{suggestion.fullAddress}</p>
+                            </div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : query.length >= 2 ? (
+                    <div className="p-4 text-center text-muted-foreground text-sm">
+                      Nenhum resultado encontrado
+                    </div>
+                  ) : null}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Action Button */}
@@ -189,7 +287,7 @@ const DestinationCard: React.FC<DestinationCardProps> = ({
               variant="touch"
               className="w-full"
               onClick={calculateRoute}
-              disabled={!destination || isCalculating || !userLocation}
+              disabled={!selectedDestination || isCalculating || !userLocation}
             >
               {isCalculating ? (
                 <>
@@ -226,12 +324,15 @@ const DestinationCard: React.FC<DestinationCardProps> = ({
               className="overflow-hidden"
             >
               <div className="px-4 pb-6 pt-2 border-t border-border/50">
-                <h3 className="font-semibold mb-3 text-foreground">Destinos Recentes</h3>
+                <h3 className="font-semibold mb-3 text-foreground">Destinos Sugeridos</h3>
                 <div className="space-y-2">
-                  {['Porto de Santos, SP', 'Terminal Fernandópolis', 'CD Magazine Luiza - Louveira'].map((place, i) => (
+                  {['Porto de Santos', 'Campinas', 'Ribeirão Preto'].map((place, i) => (
                     <button
                       key={i}
-                      onClick={() => setDestination(place)}
+                      onClick={() => {
+                        setQuery(place);
+                        setSelectedDestination(null);
+                      }}
                       disabled={isDriving}
                       className="w-full flex items-center gap-3 p-3 rounded-xl bg-secondary hover:bg-accent transition-colors text-left disabled:opacity-50"
                     >
