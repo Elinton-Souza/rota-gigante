@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useImperativeHandle, forwardRef } f
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useTheme } from '@/contexts/ThemeContext';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2, MapPin } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
 export interface MapViewHandle {
@@ -23,6 +23,7 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(({ onLocationUpdate, onM
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [locationStatus, setLocationStatus] = useState<'pending' | 'granted' | 'denied' | 'unavailable'>('pending');
 
   // Default to São Paulo, Brazil
   const defaultCenter: [number, number] = [-46.6333, -23.5505];
@@ -160,7 +161,18 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(({ onLocationUpdate, onM
       // Handle location updates
       geolocateControl.on('geolocate', (e: any) => {
         const { longitude, latitude } = e.coords;
+        setLocationStatus('granted');
         onLocationUpdate?.({ lat: latitude, lng: longitude });
+      });
+
+      // Handle geolocation errors
+      geolocateControl.on('error', (e: GeolocationPositionError) => {
+        console.warn('Geolocation error:', e.message);
+        if (e.code === 1) { // PERMISSION_DENIED
+          setLocationStatus('denied');
+        } else {
+          setLocationStatus('unavailable');
+        }
       });
 
       setError(null);
@@ -207,7 +219,19 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(({ onLocationUpdate, onM
   }
 
   return (
-    <div ref={mapContainer} className="absolute inset-0" />
+    <>
+      {locationStatus === 'denied' && (
+        <div className="absolute top-4 left-4 right-16 z-10 bg-warning/90 text-warning-foreground rounded-lg p-3 shadow-lg">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 flex-shrink-0" />
+            <p className="text-sm">
+              Localização bloqueada. Habilite nas configurações do navegador para usar sua posição real.
+            </p>
+          </div>
+        </div>
+      )}
+      <div ref={mapContainer} className="absolute inset-0" />
+    </>
   );
 });
 
