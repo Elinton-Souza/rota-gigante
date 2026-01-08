@@ -49,6 +49,16 @@ export const useGeocode = (options: UseGeocodeOptions = {}) => {
     setError(null);
 
     try {
+      // Get current session for authentication
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session?.access_token) {
+        setError('Você precisa estar logado para buscar endereços');
+        setSuggestions([]);
+        setIsLoading(false);
+        return;
+      }
+
       const { data, error: fnError } = await supabase.functions.invoke('geocode', {
         body: { query: trimmed, proximity },
       });
