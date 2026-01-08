@@ -160,7 +160,42 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      public_alerts: {
+        Row: {
+          alert_type: Database["public"]["Enums"]["alert_type"] | null
+          confirmations: number | null
+          created_at: string | null
+          description: string | null
+          expires_at: string | null
+          id: string | null
+          is_active: boolean | null
+          latitude: number | null
+          longitude: number | null
+        }
+        Insert: {
+          alert_type?: Database["public"]["Enums"]["alert_type"] | null
+          confirmations?: number | null
+          created_at?: string | null
+          description?: string | null
+          expires_at?: string | null
+          id?: string | null
+          is_active?: boolean | null
+          latitude?: number | null
+          longitude?: number | null
+        }
+        Update: {
+          alert_type?: Database["public"]["Enums"]["alert_type"] | null
+          confirmations?: number | null
+          created_at?: string | null
+          description?: string | null
+          expires_at?: string | null
+          id?: string | null
+          is_active?: boolean | null
+          latitude?: number | null
+          longitude?: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       [_ in never]: never
