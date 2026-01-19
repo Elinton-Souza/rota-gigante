@@ -9,6 +9,8 @@ import QuickAlertButton from '@/components/Map/QuickAlertButton';
 import Sidebar from '@/components/Sidebar/Sidebar';
 import SplashScreen from '@/components/SplashScreen';
 import RestrictionAlert, { RestrictionData } from '@/components/Map/RestrictionAlert';
+import NavigationView from '@/components/Navigation/NavigationView';
+import { NavigationRoute } from '@/hooks/useNavigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertTriangle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -25,6 +27,7 @@ const Index: React.FC = () => {
   const [showSplash, setShowSplash] = useState(true);
   const [currentRestriction, setCurrentRestriction] = useState<RestrictionData | null>(null);
   const [isNavigating, setIsNavigating] = useState(false);
+  const [currentRoute, setCurrentRoute] = useState<NavigationRoute | null>(null);
 
   // Redirect to auth if not logged in
   useEffect(() => {
@@ -40,17 +43,17 @@ const Index: React.FC = () => {
     }
   }, [profileLoading, user, isVehicleConfigured, showSplash]);
 
-  const handleStartNavigation = useCallback((route: { distance: number; duration: number; geometry: GeoJSON.LineString }) => {
+  const handleStartNavigation = useCallback((route: NavigationRoute) => {
+    setCurrentRoute(route);
     setIsNavigating(true);
     
-    // Draw route on map
+    // Draw route on map (for fallback view)
     if (mapRef.current) {
       mapRef.current.drawRoute(route.geometry);
     }
 
     // Check for potential restrictions based on vehicle config
     if (profile && isVehicleConfigured) {
-      // Simulate restriction check (in production, this would come from route analysis)
       const vehicleHeight = profile.vehicle_height || 0;
       if (vehicleHeight > 4.0) {
         setTimeout(() => {
@@ -68,6 +71,7 @@ const Index: React.FC = () => {
 
   const handleStopNavigation = useCallback(() => {
     setIsNavigating(false);
+    setCurrentRoute(null);
     setCurrentRestriction(null);
     
     if (mapRef.current) {
@@ -75,11 +79,11 @@ const Index: React.FC = () => {
     }
   }, []);
 
-  const handleRecalculateRoute = () => {
-    toast.info('Recalculando rota para evitar a restrição...');
-    setCurrentRestriction(null);
+  const handleRecalculateRoute = useCallback(() => {
+    toast.info('Recalculando rota...');
     // In production, this would trigger a new route calculation
-  };
+    setCurrentRestriction(null);
+  }, []);
 
   if (loading || profileLoading) {
     return null;
@@ -87,6 +91,17 @@ const Index: React.FC = () => {
 
   if (!user) {
     return null;
+  }
+
+  // Show NavigationView when navigating
+  if (isNavigating && currentRoute) {
+    return (
+      <NavigationView
+        route={currentRoute}
+        onStopNavigation={handleStopNavigation}
+        onRecalculateRoute={handleRecalculateRoute}
+      />
+    );
   }
 
   return (

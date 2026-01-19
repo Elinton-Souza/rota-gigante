@@ -5,17 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDrivingTime } from '@/hooks/useDrivingTime';
 import { useGeocode, GeocodeSuggestion } from '@/hooks/useGeocode';
+import { NavigationRoute, RouteStep } from '@/hooks/useNavigation';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
-interface RouteData {
-  distance: number;
-  duration: number;
-  geometry: GeoJSON.LineString;
-}
-
 interface DestinationCardProps {
-  onStartNavigation?: (route: RouteData) => void;
+  onStartNavigation?: (route: NavigationRoute) => void;
   onStopNavigation?: () => void;
   userLocation?: { lat: number; lng: number };
 }
@@ -143,12 +138,32 @@ const DestinationCard: React.FC<DestinationCardProps> = ({
 
       toast.success(`Rota calculada: ${formatDistance(data.distance)} • ${formatDuration(data.duration)}`);
       
-      startDriving();
-      onStartNavigation?.({
+      // Build NavigationRoute with steps
+      const navigationRoute: NavigationRoute = {
         distance: data.distance,
         duration: data.duration,
         geometry: data.geometry,
-      });
+        steps: (data.steps || []).map((step: any): RouteStep => ({
+          instruction: step.instruction || '',
+          distance: step.distance || 0,
+          duration: step.duration || 0,
+          name: step.name || '',
+          maneuver: {
+            type: step.maneuver?.type || 'turn',
+            modifier: step.maneuver?.modifier,
+            bearing_after: step.maneuver?.bearing_after,
+            bearing_before: step.maneuver?.bearing_before,
+            location: step.maneuver?.location || [0, 0],
+          },
+        })),
+        destination: {
+          name: selectedDestination.name,
+          coordinates: selectedDestination.coordinates,
+        },
+      };
+      
+      startDriving();
+      onStartNavigation?.(navigationRoute);
     } catch (err) {
       console.error('Failed to calculate route:', err);
       toast.error('Erro ao conectar com o servidor');
