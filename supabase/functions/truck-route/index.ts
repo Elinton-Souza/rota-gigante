@@ -165,7 +165,7 @@ serve(async (req) => {
 
     const route = data.routes[0];
     
-    // Extract relevant info
+    // Extract relevant info with full step details for navigation
     const result = {
       distance: route.distance, // meters
       duration: route.duration, // seconds
@@ -174,7 +174,14 @@ serve(async (req) => {
         instruction: step.maneuver.instruction,
         distance: step.distance,
         duration: step.duration,
-        name: step.name,
+        name: step.name || '',
+        maneuver: {
+          type: step.maneuver.type,
+          modifier: step.maneuver.modifier,
+          bearing_after: step.maneuver.bearing_after,
+          bearing_before: step.maneuver.bearing_before,
+          location: step.maneuver.location,
+        },
       })),
       waypoints: data.waypoints,
     };

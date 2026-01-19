@@ -1,0 +1,218 @@
+import React, { useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, Volume2, VolumeX, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import MapView, { MapViewHandle } from '@/components/Map/MapView';
+import NextInstruction from './NextInstruction';
+import AlertsBar from './AlertsBar';
+import NavigationStats from './NavigationStats';
+import { useNavigation, NavigationRoute } from '@/hooks/useNavigation';
+import { useNearbyAlerts } from '@/hooks/useNearbyAlerts';
+import { toast } from 'sonner';
+
+interface NavigationViewProps {
+  route: NavigationRoute;
+  onStopNavigation: () => void;
+  onRecalculateRoute?: () => void;
+}
+
+const NavigationView: React.FC<NavigationViewProps> = ({
+  route,
+  onStopNavigation,
+  onRecalculateRoute,
+}) => {
+  const mapRef = useRef<MapViewHandle>(null);
+  const [isMuted, setIsMuted] = React.useState(false);
+  
+  const {
+    isActive,
+    startNavigation,
+    stopNavigation,
+    distanceRemaining,
+    durationRemaining,
+    eta,
+    currentSpeed,
+    userPosition,
+    isOffRoute,
+    getCurrentStep,
+    getNextStep,
+  } = useNavigation();
+
+  // Get route coordinates for alert filtering
+  const routeCoordinates = route.geometry.coordinates as [number, number][];
+
+  const { alerts, getAlertsAhead } = useNearbyAlerts({
+    userPosition,
+    routeCoordinates,
+    maxDistance: 10000, // 10km
+    enabled: isActive,
+  });
+
+  // Start navigation when component mounts
+  useEffect(() => {
+    startNavigation(route);
+    
+    // Draw route on map after map is ready
+    const timer = setTimeout(() => {
+      if (mapRef.current) {
+        mapRef.current.drawRoute(route.geometry);
+      }
+    }, 500);
+
+    return () => {
+      clearTimeout(timer);
+      stopNavigation();
+    };
+  }, [route]);
+
+  // Handle off-route detection
+  useEffect(() => {
+    if (isOffRoute) {
+      toast.warning('Você saiu da rota. Deseja recalcular?', {
+        action: {
+          label: 'Recalcular',
+          onClick: () => onRecalculateRoute?.(),
+        },
+        duration: 10000,
+      });
+    }
+  }, [isOffRoute, onRecalculateRoute]);
+
+  const handleStopNavigation = () => {
+    stopNavigation();
+    onStopNavigation();
+  };
+
+  const currentStep = getCurrentStep();
+  const nextStep = getNextStep();
+  const alertsAhead = getAlertsAhead(10000); // 10km ahead
+
+  // Calculate distance to next maneuver
+  const distanceToNextManeuver = currentStep?.distance || 0;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 bg-background flex flex-col"
+    >
+      {/* Header with controls */}
+      <div className="absolute top-0 left-0 right-0 z-20 safe-area-top">
+        <div className="flex items-center justify-between p-4">
+          <Button
+            variant="secondary"
+            size="icon"
+            className="h-10 w-10 rounded-full shadow-lg"
+            onClick={handleStopNavigation}
+          >
+            <X className="h-5 w-5" />
+          </Button>
+
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              size="icon"
+              className="h-10 w-10 rounded-full shadow-lg"
+              onClick={() => setIsMuted(!isMuted)}
+            >
+              {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+            </Button>
+
+            {onRecalculateRoute && (
+              <Button
+                variant="secondary"
+                size="icon"
+                className="h-10 w-10 rounded-full shadow-lg"
+                onClick={onRecalculateRoute}
+              >
+                <RotateCcw className="h-5 w-5" />
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Next Instruction Card */}
+        {currentStep && (
+          <div className="px-4 pb-4">
+            <NextInstruction
+              instruction={currentStep.instruction}
+              distance={distanceToNextManeuver}
+              streetName={currentStep.name}
+              maneuverType={currentStep.maneuver.type}
+              maneuverModifier={currentStep.maneuver.modifier}
+            />
+
+            {/* Show next step preview */}
+            {nextStep && (
+              <div className="mt-2">
+                <NextInstruction
+                  instruction={nextStep.instruction}
+                  distance={nextStep.distance}
+                  streetName={nextStep.name}
+                  maneuverType={nextStep.maneuver.type}
+                  maneuverModifier={nextStep.maneuver.modifier}
+                  isNextStep
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Map */}
+      <div className="flex-1 relative">
+        <MapView
+          ref={mapRef}
+          onLocationUpdate={(coords) => {
+            // Location updates handled by useNavigation
+          }}
+        />
+
+        {/* Off-route indicator */}
+        <AnimatePresence>
+          {isOffRoute && (
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="absolute top-1/2 left-4 right-4 bg-warning text-warning-foreground rounded-xl p-4 shadow-lg"
+            >
+              <p className="font-semibold text-center">
+                ⚠️ Você saiu da rota
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Bottom Section */}
+      <div className="safe-area-bottom">
+        {/* Alerts Bar */}
+        <AlertsBar alerts={alertsAhead} />
+
+        {/* Navigation Stats */}
+        <NavigationStats
+          distanceRemaining={distanceRemaining}
+          durationRemaining={durationRemaining}
+          eta={eta}
+          currentSpeed={currentSpeed}
+          destinationName={route.destination.name}
+        />
+
+        {/* Stop Button */}
+        <div className="p-4 bg-card border-t border-border">
+          <Button
+            variant="destructive"
+            className="w-full h-14 text-base font-semibold rounded-xl"
+            onClick={handleStopNavigation}
+          >
+            Parar Navegação
+          </Button>
+        </div>
+      </div>
+    </motion.div>
+  );
+};
+
+export default NavigationView;
