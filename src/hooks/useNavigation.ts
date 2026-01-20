@@ -36,9 +36,11 @@ export interface NavigationState {
   userHeading: number;
   userPosition: { lat: number; lng: number } | null;
   isOffRoute: boolean;
+  offRouteCount: number;
 }
 
 const RECALCULATE_DISTANCE_THRESHOLD = 50; // meters
+const OFF_ROUTE_CONFIRM_COUNT = 3; // Number of consecutive off-route readings to confirm
 
 export const useNavigation = () => {
   const [state, setState] = useState<NavigationState>({
@@ -52,10 +54,12 @@ export const useNavigation = () => {
     userHeading: 0,
     userPosition: null,
     isOffRoute: false,
+    offRouteCount: 0,
   });
 
   const watchIdRef = useRef<number | null>(null);
   const lastPositionRef = useRef<{ lat: number; lng: number; time: number } | null>(null);
+  const offRouteCounterRef = useRef<number>(0);
 
   // Calculate distance between two points (Haversine formula)
   const getDistance = useCallback((lat1: number, lon1: number, lat2: number, lon2: number): number => {
@@ -113,10 +117,21 @@ export const useNavigation = () => {
       // Get heading
       const heading = position.coords.heading ?? prev.userHeading;
 
-      // Check if off route
+      // Check if off route with confirmation counter
       const routeCoords = prev.route.geometry.coordinates as [number, number][];
       const distanceToRoute = getDistanceToRoute(userPos, routeCoords);
-      const isOffRoute = distanceToRoute > RECALCULATE_DISTANCE_THRESHOLD;
+      const currentlyOffRoute = distanceToRoute > RECALCULATE_DISTANCE_THRESHOLD;
+      
+      // Increment or reset off-route counter
+      let newOffRouteCount = prev.offRouteCount;
+      if (currentlyOffRoute) {
+        newOffRouteCount = Math.min(prev.offRouteCount + 1, OFF_ROUTE_CONFIRM_COUNT);
+      } else {
+        newOffRouteCount = 0;
+      }
+      
+      // Only confirm off-route after consecutive readings
+      const isOffRoute = newOffRouteCount >= OFF_ROUTE_CONFIRM_COUNT;
 
       // Find current step based on position
       let currentStepIndex = prev.currentStepIndex;
@@ -155,6 +170,7 @@ export const useNavigation = () => {
         durationRemaining,
         eta,
         isOffRoute,
+        offRouteCount: newOffRouteCount,
       };
     });
   }, [getDistance, getDistanceToRoute]);
@@ -163,6 +179,8 @@ export const useNavigation = () => {
   const startNavigation = useCallback((route: NavigationRoute) => {
     const now = Date.now();
     const eta = new Date(now + route.duration * 1000);
+
+    offRouteCounterRef.current = 0;
 
     setState({
       isActive: true,
@@ -175,6 +193,7 @@ export const useNavigation = () => {
       userHeading: 0,
       userPosition: null,
       isOffRoute: false,
+      offRouteCount: 0,
     });
 
     // Start watching position
@@ -190,6 +209,22 @@ export const useNavigation = () => {
       );
     }
   }, [updateNavigationState]);
+
+  // Update route (for recalculation)
+  const updateRoute = useCallback((newRoute: NavigationRoute) => {
+    offRouteCounterRef.current = 0;
+    
+    setState(prev => ({
+      ...prev,
+      route: newRoute,
+      currentStepIndex: 0,
+      distanceRemaining: newRoute.distance,
+      durationRemaining: newRoute.duration,
+      eta: new Date(Date.now() + newRoute.duration * 1000),
+      isOffRoute: false,
+      offRouteCount: 0,
+    }));
+  }, []);
 
   // Stop navigation
   const stopNavigation = useCallback(() => {
@@ -211,6 +246,7 @@ export const useNavigation = () => {
       userHeading: 0,
       userPosition: null,
       isOffRoute: false,
+      offRouteCount: 0,
     });
   }, []);
 
@@ -243,6 +279,7 @@ export const useNavigation = () => {
     ...state,
     startNavigation,
     stopNavigation,
+    updateRoute,
     getCurrentStep,
     getNextStep,
   };

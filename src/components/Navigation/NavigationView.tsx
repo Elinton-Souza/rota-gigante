@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 interface NavigationViewProps {
   route: NavigationRoute;
   onStopNavigation: () => void;
-  onRecalculateRoute?: () => void;
+  onRecalculateRoute: (userPosition: { lat: number; lng: number }) => Promise<NavigationRoute | null>;
 }
 
 const NavigationView: React.FC<NavigationViewProps> = ({
@@ -24,13 +24,16 @@ const NavigationView: React.FC<NavigationViewProps> = ({
 }) => {
   const mapRef = useRef<MapViewHandle>(null);
   const [isMuted, setIsMuted] = React.useState(false);
+  const [isRecalculating, setIsRecalculating] = React.useState(false);
   const lastStepIndexRef = useRef<number>(-1);
   const announcedAlertsRef = useRef<Set<string>>(new Set());
+  const hasAutoRecalculatedRef = useRef<boolean>(false);
   
   const {
     isActive,
     startNavigation,
     stopNavigation,
+    updateRoute,
     distanceRemaining,
     durationRemaining,
     eta,
@@ -118,18 +121,60 @@ const NavigationView: React.FC<NavigationViewProps> = ({
     };
   }, [route]);
 
-  // Handle off-route detection
-  useEffect(() => {
-    if (isOffRoute) {
-      toast.warning('Você saiu da rota. Deseja recalcular?', {
-        action: {
-          label: 'Recalcular',
-          onClick: () => onRecalculateRoute?.(),
-        },
-        duration: 10000,
-      });
+  // Handle automatic recalculation when off-route
+  const handleRecalculate = useCallback(async () => {
+    if (!userPosition || isRecalculating) return;
+    
+    setIsRecalculating(true);
+    hasAutoRecalculatedRef.current = true;
+    
+    try {
+      toast.loading('Recalculando rota...', { id: 'recalculating' });
+      
+      const newRoute = await onRecalculateRoute(userPosition);
+      
+      if (newRoute) {
+        updateRoute(newRoute);
+        
+        // Redraw route on map
+        if (mapRef.current) {
+          mapRef.current.clearRoute();
+          mapRef.current.drawRoute(newRoute.geometry);
+        }
+        
+        toast.success('Rota recalculada!', { id: 'recalculating' });
+        
+        // Announce recalculation
+        if (!isMuted) {
+          speakInstruction('depart', undefined, newRoute.distance, undefined);
+        }
+      } else {
+        toast.error('Não foi possível recalcular a rota', { id: 'recalculating' });
+      }
+    } catch (error) {
+      console.error('Recalculation error:', error);
+      toast.error('Erro ao recalcular rota', { id: 'recalculating' });
+    } finally {
+      setIsRecalculating(false);
     }
-  }, [isOffRoute, onRecalculateRoute]);
+  }, [userPosition, isRecalculating, onRecalculateRoute, updateRoute, isMuted, speakInstruction]);
+
+  // Handle off-route detection - automatic recalculation
+  useEffect(() => {
+    if (isOffRoute && userPosition && !isRecalculating && !hasAutoRecalculatedRef.current) {
+      // Auto-recalculate after brief delay to confirm off-route
+      const timer = setTimeout(() => {
+        handleRecalculate();
+      }, 1000);
+      
+      return () => clearTimeout(timer);
+    }
+    
+    // Reset auto-recalculate flag when back on route
+    if (!isOffRoute) {
+      hasAutoRecalculatedRef.current = false;
+    }
+  }, [isOffRoute, userPosition, isRecalculating, handleRecalculate]);
 
   const handleStopNavigation = () => {
     stopNavigation();
@@ -145,6 +190,12 @@ const NavigationView: React.FC<NavigationViewProps> = ({
       return !prev;
     });
   }, [stopVoice]);
+
+  const handleManualRecalculate = useCallback(() => {
+    if (userPosition) {
+      handleRecalculate();
+    }
+  }, [userPosition, handleRecalculate]);
 
   return (
     <motion.div
@@ -175,16 +226,15 @@ const NavigationView: React.FC<NavigationViewProps> = ({
               {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
             </Button>
 
-            {onRecalculateRoute && (
-              <Button
-                variant="secondary"
-                size="icon"
-                className="h-10 w-10 rounded-full shadow-lg"
-                onClick={onRecalculateRoute}
-              >
-                <RotateCcw className="h-5 w-5" />
-              </Button>
-            )}
+            <Button
+              variant="secondary"
+              size="icon"
+              className={`h-10 w-10 rounded-full shadow-lg ${isRecalculating ? 'animate-spin' : ''}`}
+              onClick={handleManualRecalculate}
+              disabled={isRecalculating || !userPosition}
+            >
+              <RotateCcw className="h-5 w-5" />
+            </Button>
           </div>
         </div>
 
