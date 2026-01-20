@@ -11,10 +11,10 @@ import SplashScreen from '@/components/SplashScreen';
 import RestrictionAlert, { RestrictionData } from '@/components/Map/RestrictionAlert';
 import NavigationView from '@/components/Navigation/NavigationView';
 import { NavigationRoute } from '@/hooks/useNavigation';
+import { supabase } from '@/integrations/supabase/client';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertTriangle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { toast } from 'sonner';
 
 const Index: React.FC = () => {
   const navigate = useNavigate();
@@ -79,11 +79,59 @@ const Index: React.FC = () => {
     }
   }, []);
 
-  const handleRecalculateRoute = useCallback(() => {
-    toast.info('Recalculando rota...');
-    // In production, this would trigger a new route calculation
+  const handleRecalculateRoute = useCallback(async (
+    currentPosition: { lat: number; lng: number }
+  ): Promise<NavigationRoute | null> => {
+    if (!currentRoute) return null;
+    
+    try {
+      const { data, error } = await supabase.functions.invoke('truck-route', {
+        body: {
+          origin: currentPosition,
+          destination: currentRoute.destination.coordinates,
+        },
+      });
+
+      if (error || data.error) {
+        console.error('Recalculation error:', error || data.error);
+        return null;
+      }
+
+      const newRoute: NavigationRoute = {
+        distance: data.distance,
+        duration: data.duration,
+        geometry: data.geometry,
+        steps: (data.steps || []).map((step: any) => ({
+          instruction: step.instruction || '',
+          distance: step.distance || 0,
+          duration: step.duration || 0,
+          name: step.name || '',
+          maneuver: {
+            type: step.maneuver?.type || 'turn',
+            modifier: step.maneuver?.modifier,
+            bearing_after: step.maneuver?.bearing_after,
+            bearing_before: step.maneuver?.bearing_before,
+            location: step.maneuver?.location || [0, 0],
+          },
+        })),
+        destination: currentRoute.destination,
+      };
+
+      setCurrentRoute(newRoute);
+      return newRoute;
+    } catch (err) {
+      console.error('Failed to recalculate route:', err);
+      return null;
+    }
+  }, [currentRoute]);
+
+  // Wrapper for RestrictionAlert that doesn't need position (uses userLocation)
+  const handleRestrictionRecalculate = useCallback(() => {
+    if (userLocation) {
+      handleRecalculateRoute(userLocation);
+    }
     setCurrentRestriction(null);
-  }, []);
+  }, [userLocation, handleRecalculateRoute]);
 
   if (loading || profileLoading) {
     return null;
@@ -124,7 +172,7 @@ const Index: React.FC = () => {
         {!showSplash && (
           <RestrictionAlert
             restriction={currentRestriction}
-            onRecalculate={handleRecalculateRoute}
+            onRecalculate={handleRestrictionRecalculate}
             onDismiss={() => setCurrentRestriction(null)}
           />
         )}
