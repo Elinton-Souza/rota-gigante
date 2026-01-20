@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import AlertsBar from './AlertsBar';
 import NavigationStats from './NavigationStats';
 import { useNavigation, NavigationRoute } from '@/hooks/useNavigation';
 import { useNearbyAlerts } from '@/hooks/useNearbyAlerts';
+import { useVoiceNavigation } from '@/hooks/useVoiceNavigation';
 import { toast } from 'sonner';
 
 interface NavigationViewProps {
@@ -23,6 +24,8 @@ const NavigationView: React.FC<NavigationViewProps> = ({
 }) => {
   const mapRef = useRef<MapViewHandle>(null);
   const [isMuted, setIsMuted] = React.useState(false);
+  const lastStepIndexRef = useRef<number>(-1);
+  const announcedAlertsRef = useRef<Set<string>>(new Set());
   
   const {
     isActive,
@@ -48,6 +51,55 @@ const NavigationView: React.FC<NavigationViewProps> = ({
     enabled: isActive,
   });
 
+  // Voice navigation
+  const { speakInstruction, speakAlert, stop: stopVoice, isSpeaking } = useVoiceNavigation({
+    enabled: !isMuted,
+    onError: (error) => {
+      console.error('Voice navigation error:', error);
+    },
+  });
+
+  // Get current navigation state
+  const currentStep = getCurrentStep();
+  const nextStep = getNextStep();
+  const alertsAhead = getAlertsAhead(10000); // 10km ahead
+  const distanceToNextManeuver = currentStep?.distance || 0;
+
+  // Speak instructions when step changes or distance thresholds are met
+  useEffect(() => {
+    if (!currentStep || isMuted) return;
+
+    const stepIndex = route.steps.findIndex(s => s === currentStep);
+    const shouldAnnounce = 
+      stepIndex !== lastStepIndexRef.current || // New step
+      (distanceToNextManeuver <= 500 && distanceToNextManeuver > 400) || // 500m warning
+      (distanceToNextManeuver <= 200 && distanceToNextManeuver > 150) || // 200m warning
+      (distanceToNextManeuver <= 100 && distanceToNextManeuver > 50); // 100m warning
+
+    if (shouldAnnounce) {
+      lastStepIndexRef.current = stepIndex;
+      speakInstruction(
+        currentStep.maneuver.type,
+        currentStep.maneuver.modifier,
+        distanceToNextManeuver,
+        currentStep.name
+      );
+    }
+  }, [currentStep, distanceToNextManeuver, isMuted, speakInstruction, route.steps]);
+
+  // Announce alerts ahead
+  useEffect(() => {
+    if (isMuted || !alertsAhead.length) return;
+
+    alertsAhead.forEach(alert => {
+      const alertKey = `${alert.id}-${Math.floor(alert.distance / 1000)}`; // Re-announce every km
+      if (!announcedAlertsRef.current.has(alertKey) && alert.distance <= 5000) {
+        announcedAlertsRef.current.add(alertKey);
+        speakAlert(alert.alert_type, alert.distance);
+      }
+    });
+  }, [alertsAhead, isMuted, speakAlert]);
+
   // Start navigation when component mounts
   useEffect(() => {
     startNavigation(route);
@@ -62,6 +114,7 @@ const NavigationView: React.FC<NavigationViewProps> = ({
     return () => {
       clearTimeout(timer);
       stopNavigation();
+      stopVoice();
     };
   }, [route]);
 
@@ -80,15 +133,18 @@ const NavigationView: React.FC<NavigationViewProps> = ({
 
   const handleStopNavigation = () => {
     stopNavigation();
+    stopVoice();
     onStopNavigation();
   };
 
-  const currentStep = getCurrentStep();
-  const nextStep = getNextStep();
-  const alertsAhead = getAlertsAhead(10000); // 10km ahead
-
-  // Calculate distance to next maneuver
-  const distanceToNextManeuver = currentStep?.distance || 0;
+  const handleToggleMute = useCallback(() => {
+    setIsMuted(prev => {
+      if (!prev) {
+        stopVoice();
+      }
+      return !prev;
+    });
+  }, [stopVoice]);
 
   return (
     <motion.div
@@ -113,8 +169,8 @@ const NavigationView: React.FC<NavigationViewProps> = ({
             <Button
               variant="secondary"
               size="icon"
-              className="h-10 w-10 rounded-full shadow-lg"
-              onClick={() => setIsMuted(!isMuted)}
+              className={`h-10 w-10 rounded-full shadow-lg ${isSpeaking ? 'ring-2 ring-primary animate-pulse' : ''}`}
+              onClick={handleToggleMute}
             >
               {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
             </Button>
