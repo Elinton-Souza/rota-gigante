@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,6 +6,8 @@ import MapView, { MapViewHandle } from '@/components/Map/MapView';
 import NextInstruction from './NextInstruction';
 import AlertsBar from './AlertsBar';
 import NavigationStats from './NavigationStats';
+import Speedometer from './Speedometer';
+import StopNavigationDialog from './StopNavigationDialog';
 import { useNavigation, NavigationRoute } from '@/hooks/useNavigation';
 import { useNearbyAlerts } from '@/hooks/useNearbyAlerts';
 import { useVoiceNavigation } from '@/hooks/useVoiceNavigation';
@@ -23,8 +25,9 @@ const NavigationView: React.FC<NavigationViewProps> = ({
   onRecalculateRoute,
 }) => {
   const mapRef = useRef<MapViewHandle>(null);
-  const [isMuted, setIsMuted] = React.useState(false);
-  const [isRecalculating, setIsRecalculating] = React.useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isRecalculating, setIsRecalculating] = useState(false);
+  const [showStopDialog, setShowStopDialog] = useState(false);
   const lastStepIndexRef = useRef<number>(-1);
   const announcedAlertsRef = useRef<Set<string>>(new Set());
   const hasAutoRecalculatedRef = useRef<boolean>(false);
@@ -47,7 +50,7 @@ const NavigationView: React.FC<NavigationViewProps> = ({
   // Get route coordinates for alert filtering
   const routeCoordinates = route.geometry.coordinates as [number, number][];
 
-  const { alerts, getAlertsAhead } = useNearbyAlerts({
+  const { getAlertsAhead } = useNearbyAlerts({
     userPosition,
     routeCoordinates,
     maxDistance: 10000, // 10km
@@ -176,11 +179,16 @@ const NavigationView: React.FC<NavigationViewProps> = ({
     }
   }, [isOffRoute, userPosition, isRecalculating, handleRecalculate]);
 
-  const handleStopNavigation = () => {
+  const handleStopRequest = useCallback(() => {
+    setShowStopDialog(true);
+  }, []);
+
+  const handleConfirmStop = useCallback(() => {
+    setShowStopDialog(false);
     stopNavigation();
     stopVoice();
     onStopNavigation();
-  };
+  }, [stopNavigation, stopVoice, onStopNavigation]);
 
   const handleToggleMute = useCallback(() => {
     setIsMuted(prev => {
@@ -210,30 +218,30 @@ const NavigationView: React.FC<NavigationViewProps> = ({
           <Button
             variant="secondary"
             size="icon"
-            className="h-10 w-10 rounded-full shadow-lg"
-            onClick={handleStopNavigation}
+            className="h-12 w-12 rounded-full shadow-lg touch-target"
+            onClick={handleStopRequest}
           >
-            <X className="h-5 w-5" />
+            <X className="h-6 w-6" />
           </Button>
 
-          <div className="flex gap-2">
+          <div className="flex gap-3">
             <Button
               variant="secondary"
               size="icon"
-              className={`h-10 w-10 rounded-full shadow-lg ${isSpeaking ? 'ring-2 ring-primary animate-pulse' : ''}`}
+              className={`h-12 w-12 rounded-full shadow-lg touch-target ${isSpeaking ? 'ring-2 ring-primary animate-pulse' : ''}`}
               onClick={handleToggleMute}
             >
-              {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+              {isMuted ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}
             </Button>
 
             <Button
               variant="secondary"
               size="icon"
-              className={`h-10 w-10 rounded-full shadow-lg ${isRecalculating ? 'animate-spin' : ''}`}
+              className={`h-12 w-12 rounded-full shadow-lg touch-target ${isRecalculating ? 'animate-spin' : ''}`}
               onClick={handleManualRecalculate}
               disabled={isRecalculating || !userPosition}
             >
-              <RotateCcw className="h-5 w-5" />
+              <RotateCcw className="h-6 w-6" />
             </Button>
           </div>
         </div>
@@ -270,10 +278,18 @@ const NavigationView: React.FC<NavigationViewProps> = ({
       <div className="flex-1 relative">
         <MapView
           ref={mapRef}
-          onLocationUpdate={(coords) => {
+          onLocationUpdate={() => {
             // Location updates handled by useNavigation
           }}
         />
+
+        {/* Speedometer - positioned bottom left of map */}
+        <div className="absolute bottom-4 left-4 z-10">
+          <Speedometer
+            currentSpeed={currentSpeed}
+            speedLimit={80} // TODO: Get from road data when available
+          />
+        </div>
 
         {/* Off-route indicator */}
         <AnimatePresence>
@@ -310,13 +326,23 @@ const NavigationView: React.FC<NavigationViewProps> = ({
         <div className="p-4 bg-card border-t border-border">
           <Button
             variant="destructive"
-            className="w-full h-14 text-base font-semibold rounded-xl"
-            onClick={handleStopNavigation}
+            className="w-full h-14 text-base font-semibold rounded-xl touch-target"
+            onClick={handleStopRequest}
           >
             Parar Navegação
           </Button>
         </div>
       </div>
+
+      {/* Stop Navigation Confirmation Dialog */}
+      <StopNavigationDialog
+        open={showStopDialog}
+        onOpenChange={setShowStopDialog}
+        onConfirm={handleConfirmStop}
+        distanceRemaining={distanceRemaining}
+        durationRemaining={durationRemaining}
+        destinationName={route.destination.name}
+      />
     </motion.div>
   );
 };
