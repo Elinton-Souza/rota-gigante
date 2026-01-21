@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useProfile } from '@/hooks/useProfile';
+import ClearHistorySection from '@/components/Settings/ClearHistorySection';
 
 const Settings: React.FC = () => {
   const navigate = useNavigate();
@@ -96,6 +97,17 @@ const Settings: React.FC = () => {
               <Switch defaultChecked />
             </div>
           </div>
+        </motion.div>
+
+        {/* Navigation History */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15 }}
+          className="bg-card rounded-2xl p-4 shadow-sm border border-border"
+        >
+          <h2 className="font-semibold text-foreground mb-4">Dados do Aplicativo</h2>
+          <ClearHistorySection />
         </motion.div>
 
         {/* Quick Links */}
