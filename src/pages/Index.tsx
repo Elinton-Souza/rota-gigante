@@ -2,9 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProfile } from '@/hooks/useProfile';
-import MapView, { MapViewHandle } from '@/components/Map/MapView';
+import { useUserLocation } from '@/hooks/useUserLocation';
 import MapHeader from '@/components/Header/MapHeader';
-import DestinationCard from '@/components/Map/DestinationCard';
+import DestinationSearch from '@/components/Map/DestinationSearch';
 import QuickAlertButton from '@/components/Map/QuickAlertButton';
 import Sidebar from '@/components/Sidebar/Sidebar';
 import SplashScreen from '@/components/SplashScreen';
@@ -20,9 +20,9 @@ const Index: React.FC = () => {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
   const { profile, isVehicleConfigured, isLoading: profileLoading } = useProfile();
-  const mapRef = useRef<MapViewHandle>(null);
+  const { location: userLocation, isLoading: isLoadingLocation, error: locationError } = useUserLocation();
+  
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | undefined>();
   const [showVehicleWarning, setShowVehicleWarning] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [currentRestriction, setCurrentRestriction] = useState<RestrictionData | null>(null);
@@ -46,11 +46,6 @@ const Index: React.FC = () => {
   const handleStartNavigation = useCallback((route: NavigationRoute) => {
     setCurrentRoute(route);
     setIsNavigating(true);
-    
-    // Draw route on map (for fallback view)
-    if (mapRef.current) {
-      mapRef.current.drawRoute(route.geometry);
-    }
 
     // Check for potential restrictions based on vehicle config
     if (profile && isVehicleConfigured) {
@@ -73,10 +68,6 @@ const Index: React.FC = () => {
     setIsNavigating(false);
     setCurrentRoute(null);
     setCurrentRestriction(null);
-    
-    if (mapRef.current) {
-      mapRef.current.clearRoute();
-    }
   }, []);
 
   const handleRecalculateRoute = useCallback(async (
@@ -141,17 +132,28 @@ const Index: React.FC = () => {
     return null;
   }
 
-  // Show NavigationView when navigating
+  // Show NavigationView when navigating (includes map)
   if (isNavigating && currentRoute) {
     return (
-      <NavigationView
-        route={currentRoute}
-        onStopNavigation={handleStopNavigation}
-        onRecalculateRoute={handleRecalculateRoute}
-      />
+      <>
+        <NavigationView
+          route={currentRoute}
+          onStopNavigation={handleStopNavigation}
+          onRecalculateRoute={handleRecalculateRoute}
+        />
+        {/* Quick Alert Button - only during navigation */}
+        <QuickAlertButton userLocation={userLocation} />
+        {/* Restriction Alert - only during navigation */}
+        <RestrictionAlert
+          restriction={currentRestriction}
+          onRecalculate={handleRestrictionRecalculate}
+          onDismiss={() => setCurrentRestriction(null)}
+        />
+      </>
     );
   }
 
+  // Pre-navigation: Search screen (NO MAP)
   return (
     <>
       {/* Splash Screen */}
@@ -159,36 +161,17 @@ const Index: React.FC = () => {
         <SplashScreen onComplete={() => setShowSplash(false)} minDuration={2500} />
       )}
 
-      <div className="relative h-screen w-screen overflow-hidden bg-background">
-        {/* Map */}
-        {!showSplash && (
-          <MapView
-            ref={mapRef}
-            onLocationUpdate={setUserLocation}
-          />
-        )}
-
-        {/* Restriction Alert */}
-        {!showSplash && (
-          <RestrictionAlert
-            restriction={currentRestriction}
-            onRecalculate={handleRestrictionRecalculate}
-            onDismiss={() => setCurrentRestriction(null)}
-          />
-        )}
-
+      <div className="relative h-screen w-screen overflow-hidden bg-background flex flex-col">
         {/* Header */}
         {!showSplash && <MapHeader onMenuClick={() => setSidebarOpen(true)} />}
 
-        {/* Quick Alert Button */}
-        {!showSplash && <QuickAlertButton userLocation={userLocation} />}
-
-        {/* Destination Card */}
+        {/* Destination Search (Full Screen - No Map) */}
         {!showSplash && (
-          <DestinationCard 
+          <DestinationSearch
             onStartNavigation={handleStartNavigation}
-            onStopNavigation={handleStopNavigation}
             userLocation={userLocation}
+            isLoadingLocation={isLoadingLocation}
+            locationError={locationError}
           />
         )}
 
@@ -197,7 +180,7 @@ const Index: React.FC = () => {
 
         {/* Vehicle Warning */}
         <AnimatePresence>
-          {showVehicleWarning && !showSplash && !currentRestriction && (
+          {showVehicleWarning && !showSplash && (
             <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
