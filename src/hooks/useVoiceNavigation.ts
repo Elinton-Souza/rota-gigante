@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
 
 interface VoiceNavigationOptions {
   enabled: boolean;
@@ -35,14 +36,20 @@ export const useVoiceNavigation = ({ enabled, onError }: VoiceNavigationOptions)
     try {
       setIsSpeaking(true);
 
+      // Get the user's session token for authenticated requests
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session?.access_token) {
+        throw new Error('Autenticação necessária para navegação por voz');
+      }
+
       const response = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/elevenlabs-tts`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+            'Authorization': `Bearer ${session.access_token}`,
           },
           body: JSON.stringify({ text: item.text }),
         }
