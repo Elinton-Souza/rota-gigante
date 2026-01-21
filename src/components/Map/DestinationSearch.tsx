@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Navigation, MapPin, Loader2, Truck } from 'lucide-react';
+import { Search, Navigation, MapPin, Loader2, Truck, History, Building2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useGeocode, GeocodeSuggestion } from '@/hooks/useGeocode';
 import { NavigationRoute, RouteStep } from '@/hooks/useNavigation';
+import { useSuggestedDestinations } from '@/hooks/useSuggestedDestinations';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -28,6 +29,16 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
   const { query, setQuery, suggestions, isLoading, clearSuggestions } = useGeocode({
     proximity: userLocation,
     debounceMs: 300,
+  });
+
+  const { 
+    suggestions: suggestedDestinations, 
+    isLoading: isLoadingSuggestions,
+    saveToHistory 
+  } = useSuggestedDestinations({
+    userLocation,
+    maxDistance: 300,
+    limit: 3,
   });
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -97,9 +108,22 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
     }
   };
 
-  const handleQuickDestination = (place: string) => {
-    setQuery(place);
-    setSelectedDestination(null);
+  const handleQuickDestination = (destination: {
+    name: string;
+    address?: string;
+    coordinates: { lat: number; lng: number };
+  }) => {
+    // Create a GeocodeSuggestion-like object
+    const suggestion: GeocodeSuggestion = {
+      id: `suggested-${destination.name}`,
+      name: destination.name,
+      fullAddress: destination.address || destination.name,
+      type: 'place',
+      coordinates: destination.coordinates,
+    };
+    setSelectedDestination(suggestion);
+    setQuery(destination.name);
+    setShowSuggestions(false);
   };
 
   const calculateRoute = async () => {
@@ -159,6 +183,13 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
         },
       };
 
+      // Save to history before starting navigation
+      await saveToHistory({
+        name: selectedDestination.name,
+        address: selectedDestination.fullAddress,
+        coordinates: selectedDestination.coordinates,
+      });
+
       onStartNavigation(navigationRoute);
     } catch (err) {
       console.error('Failed to calculate route:', err);
@@ -182,7 +213,7 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
     }
   };
 
-  const suggestedDestinations = ['Porto de Santos', 'Campinas', 'Ribeirão Preto'];
+  
 
   return (
     <div className="flex-1 flex flex-col px-6 py-8">
@@ -329,21 +360,44 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
             transition={{ delay: 0.4 }}
             className="w-full"
           >
-            <h3 className="text-sm font-medium text-muted-foreground mb-3">Destinos Sugeridos</h3>
-            <div className="space-y-2">
-              {suggestedDestinations.map((place, i) => (
-                <button
-                  key={i}
-                  onClick={() => handleQuickDestination(place)}
-                  className="w-full flex items-center gap-3 p-3 rounded-xl bg-secondary hover:bg-accent transition-colors text-left"
-                >
-                  <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
-                    <MapPin className="h-5 w-5 text-muted-foreground" />
-                  </div>
-                  <span className="text-sm font-medium text-foreground">{place}</span>
-                </button>
-              ))}
-            </div>
+            <h3 className="text-sm font-medium text-muted-foreground mb-3">
+              {suggestedDestinations.some(d => d.isFromHistory) 
+                ? 'Destinos Recentes' 
+                : 'Destinos Sugeridos'}
+            </h3>
+            {isLoadingSuggestions ? (
+              <div className="flex items-center justify-center py-4">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {suggestedDestinations.map((destination) => (
+                  <button
+                    key={destination.id}
+                    onClick={() => handleQuickDestination(destination)}
+                    className="w-full flex items-center gap-3 p-3 rounded-xl bg-secondary hover:bg-accent transition-colors text-left"
+                  >
+                    <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
+                      {destination.isFromHistory ? (
+                        <History className="h-5 w-5 text-muted-foreground" />
+                      ) : (
+                        <Building2 className="h-5 w-5 text-muted-foreground" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-sm font-medium text-foreground block truncate">
+                        {destination.name}
+                      </span>
+                      {destination.address && (
+                        <span className="text-xs text-muted-foreground truncate block">
+                          {destination.address}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </motion.div>
         )}
       </div>
