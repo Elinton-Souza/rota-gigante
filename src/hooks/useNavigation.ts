@@ -14,11 +14,18 @@ export interface RouteStep {
   name: string;
 }
 
+export interface MaxSpeedAnnotation {
+  speed?: number;
+  unit?: 'km/h' | 'mph';
+  unknown?: boolean;
+}
+
 export interface NavigationRoute {
   distance: number;
   duration: number;
   geometry: GeoJSON.LineString;
   steps: RouteStep[];
+  maxspeedAnnotations?: MaxSpeedAnnotation[];
   destination: {
     name: string;
     coordinates: { lat: number; lng: number };
@@ -33,6 +40,7 @@ export interface NavigationState {
   durationRemaining: number;
   eta: Date | null;
   currentSpeed: number;
+  currentSpeedLimit: number | null;
   userHeading: number;
   userPosition: { lat: number; lng: number } | null;
   isOffRoute: boolean;
@@ -51,6 +59,7 @@ export const useNavigation = () => {
     durationRemaining: 0,
     eta: null,
     currentSpeed: 0,
+    currentSpeedLimit: null,
     userHeading: 0,
     userPosition: null,
     isOffRoute: false,
@@ -83,6 +92,32 @@ export const useNavigation = () => {
       }
     }
     return minDistance;
+  }, [getDistance]);
+
+  // Find nearest segment index on route for speed limit lookup
+  const findNearestSegmentIndex = useCallback((
+    userPos: { lat: number; lng: number },
+    routeCoords: [number, number][]
+  ): number => {
+    let minDistance = Infinity;
+    let nearestIndex = 0;
+    
+    for (let i = 0; i < routeCoords.length - 1; i++) {
+      const [lng1, lat1] = routeCoords[i];
+      const [lng2, lat2] = routeCoords[i + 1];
+      
+      // Calculate distance to midpoint of segment
+      const midLat = (lat1 + lat2) / 2;
+      const midLng = (lng1 + lng2) / 2;
+      const dist = getDistance(userPos.lat, userPos.lng, midLat, midLng);
+      
+      if (dist < minDistance) {
+        minDistance = dist;
+        nearestIndex = i;
+      }
+    }
+    
+    return nearestIndex;
   }, [getDistance]);
 
   // Update navigation state based on user position
@@ -133,6 +168,20 @@ export const useNavigation = () => {
       // Only confirm off-route after consecutive readings
       const isOffRoute = newOffRouteCount >= OFF_ROUTE_CONFIRM_COUNT;
 
+      // Calculate current speed limit from route annotations
+      let currentSpeedLimit: number | null = null;
+      if (prev.route.maxspeedAnnotations?.length) {
+        const segmentIndex = findNearestSegmentIndex(userPos, routeCoords);
+        const annotation = prev.route.maxspeedAnnotations[segmentIndex];
+        
+        if (annotation && !annotation.unknown && annotation.speed) {
+          // Convert mph to km/h if needed
+          currentSpeedLimit = annotation.unit === 'mph' 
+            ? Math.round(annotation.speed * 1.60934)
+            : annotation.speed;
+        }
+      }
+
       // Find current step based on position
       let currentStepIndex = prev.currentStepIndex;
       const steps = prev.route.steps;
@@ -165,6 +214,7 @@ export const useNavigation = () => {
         userPosition: userPos,
         userHeading: heading,
         currentSpeed: Math.round(speed),
+        currentSpeedLimit,
         currentStepIndex,
         distanceRemaining,
         durationRemaining,
@@ -173,7 +223,7 @@ export const useNavigation = () => {
         offRouteCount: newOffRouteCount,
       };
     });
-  }, [getDistance, getDistanceToRoute]);
+  }, [getDistance, getDistanceToRoute, findNearestSegmentIndex]);
 
   // Start navigation with route
   const startNavigation = useCallback((route: NavigationRoute) => {
@@ -190,6 +240,7 @@ export const useNavigation = () => {
       durationRemaining: route.duration,
       eta,
       currentSpeed: 0,
+      currentSpeedLimit: null,
       userHeading: 0,
       userPosition: null,
       isOffRoute: false,
@@ -243,6 +294,7 @@ export const useNavigation = () => {
       durationRemaining: 0,
       eta: null,
       currentSpeed: 0,
+      currentSpeedLimit: null,
       userHeading: 0,
       userPosition: null,
       isOffRoute: false,
