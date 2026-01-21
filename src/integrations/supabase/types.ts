@@ -53,6 +53,36 @@ export type Database = {
         }
         Relationships: []
       }
+      navigation_history: {
+        Row: {
+          destination_address: string | null
+          destination_name: string
+          id: string
+          latitude: number
+          longitude: number
+          navigated_at: string
+          user_id: string
+        }
+        Insert: {
+          destination_address?: string | null
+          destination_name: string
+          id?: string
+          latitude: number
+          longitude: number
+          navigated_at?: string
+          user_id: string
+        }
+        Update: {
+          destination_address?: string | null
+          destination_name?: string
+          id?: string
+          latitude?: number
+          longitude?: number
+          navigated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       perfil_veiculo: {
         Row: {
           altura: number | null
