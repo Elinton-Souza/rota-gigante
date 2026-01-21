@@ -165,11 +165,15 @@ serve(async (req) => {
 
     const route = data.routes[0];
     
+    // Extract maxspeed annotations from route legs
+    const maxspeedAnnotations = route.legs[0]?.annotation?.maxspeed || [];
+    
     // Extract relevant info with full step details for navigation
     const result = {
       distance: route.distance, // meters
       duration: route.duration, // seconds
       geometry: route.geometry, // GeoJSON LineString
+      maxspeedAnnotations, // Array of speed limits per route segment
       steps: route.legs[0]?.steps?.map((step: any) => ({
         instruction: step.maneuver.instruction,
         distance: step.distance,

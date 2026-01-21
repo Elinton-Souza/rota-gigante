@@ -92,6 +92,7 @@ const Index: React.FC = () => {
         distance: data.distance,
         duration: data.duration,
         geometry: data.geometry,
+        maxspeedAnnotations: data.maxspeedAnnotations || [],
         steps: (data.steps || []).map((step: any) => ({
           instruction: step.instruction || '',
           distance: step.distance || 0,

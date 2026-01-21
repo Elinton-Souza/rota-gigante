@@ -41,6 +41,7 @@ const NavigationView: React.FC<NavigationViewProps> = ({
     durationRemaining,
     eta,
     currentSpeed,
+    currentSpeedLimit,
     userPosition,
     isOffRoute,
     getCurrentStep,
@@ -287,7 +288,7 @@ const NavigationView: React.FC<NavigationViewProps> = ({
         <div className="absolute bottom-4 left-4 z-10">
           <Speedometer
             currentSpeed={currentSpeed}
-            speedLimit={80} // TODO: Get from road data when available
+            speedLimit={currentSpeedLimit ?? undefined}
           />
         </div>
 

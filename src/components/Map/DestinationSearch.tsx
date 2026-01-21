@@ -164,6 +164,7 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
         distance: data.distance,
         duration: data.duration,
         geometry: data.geometry,
+        maxspeedAnnotations: data.maxspeedAnnotations || [],
         steps: (data.steps || []).map((step: any): RouteStep => ({
           instruction: step.instruction || '',
           distance: step.distance || 0,
