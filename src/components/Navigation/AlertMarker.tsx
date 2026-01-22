@@ -5,15 +5,18 @@ import {
   ParkingCircle, 
   Construction, 
   AlertTriangle,
-  XCircle
+  XCircle,
+  CircleDot,
+  Package,
+  Radar,
+  Car,
+  AlertOctagon
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Database } from '@/integrations/supabase/types';
-
-type AlertType = Database['public']['Enums']['alert_type'];
+import type { ExtendedAlertType } from '@/types/alerts';
 
 interface AlertMarkerProps {
-  type: AlertType;
+  type: ExtendedAlertType;
   size?: 'sm' | 'md' | 'lg';
   showBackground?: boolean;
   className?: string;
@@ -28,7 +31,7 @@ interface AlertConfig {
   label: string;
 }
 
-const alertConfig: Record<AlertType, AlertConfig> = {
+const alertConfig: Record<ExtendedAlertType, AlertConfig> = {
   fiscalizacao: {
     icon: ShieldAlert as LucideIcon,
     color: 'text-yellow-500',
@@ -65,6 +68,36 @@ const alertConfig: Record<AlertType, AlertConfig> = {
     bgColor: 'bg-red-600/20',
     label: 'Via Interditada',
   },
+  buraco: {
+    icon: CircleDot as LucideIcon,
+    color: 'text-orange-600',
+    bgColor: 'bg-orange-600/20',
+    label: 'Buraco',
+  },
+  objeto_via: {
+    icon: Package as LucideIcon,
+    color: 'text-amber-600',
+    bgColor: 'bg-amber-600/20',
+    label: 'Objeto na Via',
+  },
+  radar_fixo: {
+    icon: Radar as LucideIcon,
+    color: 'text-purple-500',
+    bgColor: 'bg-purple-500/20',
+    label: 'Radar Fixo',
+  },
+  transito_lento: {
+    icon: Car as LucideIcon,
+    color: 'text-red-400',
+    bgColor: 'bg-red-400/20',
+    label: 'Trânsito Lento',
+  },
+  perigo: {
+    icon: AlertOctagon as LucideIcon,
+    color: 'text-red-700',
+    bgColor: 'bg-red-700/20',
+    label: 'Perigo',
+  },
 };
 
 const sizeMap = {
@@ -79,7 +112,7 @@ const AlertMarker: React.FC<AlertMarkerProps> = ({
   showBackground = true,
   className 
 }) => {
-  const config = alertConfig[type];
+  const config = alertConfig[type] || alertConfig.perigo;
   const Icon = config.icon;
   const iconSize = sizeMap[size];
 
@@ -103,12 +136,16 @@ const AlertMarker: React.FC<AlertMarkerProps> = ({
   return <Icon size={iconSize} className={cn(config.color, className)} />;
 };
 
-export const getAlertLabel = (type: AlertType): string => {
+export const getAlertLabel = (type: ExtendedAlertType): string => {
   return alertConfig[type]?.label || type;
 };
 
-export const getAlertColor = (type: AlertType): string => {
+export const getAlertColor = (type: ExtendedAlertType): string => {
   return alertConfig[type]?.color || 'text-muted-foreground';
+};
+
+export const getAlertConfig = (type: ExtendedAlertType): AlertConfig => {
+  return alertConfig[type] || alertConfig.perigo;
 };
 
 export default AlertMarker;

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import MapView, { MapViewHandle } from '@/components/Map/MapView';
+import AlertMapMarkers from '@/components/Map/AlertMapMarkers';
 import NextInstruction from './NextInstruction';
 import AlertsBar from './AlertsBar';
 import NavigationStats from './NavigationStats';
@@ -28,6 +29,7 @@ const NavigationView: React.FC<NavigationViewProps> = ({
   const [isMuted, setIsMuted] = useState(false);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [showStopDialog, setShowStopDialog] = useState(false);
+  const [mapInstance, setMapInstance] = useState<mapboxgl.Map | null>(null);
   
   // Tracking refs for announcements
   const lastStepIndexRef = useRef<number>(-1);
@@ -63,7 +65,7 @@ const NavigationView: React.FC<NavigationViewProps> = ({
   // Get route coordinates for alert filtering
   const routeCoordinates = route.geometry.coordinates as [number, number][];
 
-  const { getAlertsAhead } = useNearbyAlerts({
+  const { alerts: alertsAhead, refetch: refetchAlerts } = useNearbyAlerts({
     userPosition,
     routeCoordinates,
     maxDistance: 10000, // 10km
@@ -91,8 +93,14 @@ const NavigationView: React.FC<NavigationViewProps> = ({
   // Get current navigation state
   const currentStep = getCurrentStep();
   const nextStep = getNextStep();
-  const alertsAhead = getAlertsAhead(10000); // 10km ahead
   const distanceToNextManeuver = currentStep?.distance || 0;
+
+  // Set map instance when ready
+  const handleMapReady = useCallback(() => {
+    if (mapRef.current) {
+      setMapInstance(mapRef.current.getMap());
+    }
+  }, []);
 
   // Announce route start when navigation begins
   useEffect(() => {
@@ -189,7 +197,7 @@ const NavigationView: React.FC<NavigationViewProps> = ({
       const alertKey = `${alert.id}-${Math.floor(alert.distance / 1000)}`; // Re-announce every km
       if (!announcedAlertsRef.current.has(alertKey) && alert.distance <= 5000) {
         announcedAlertsRef.current.add(alertKey);
-        speakAlert(alert.alert_type, alert.distance);
+        speakAlert(alert.alert_type as string, alert.distance);
       }
     });
   }, [alertsAhead, isMuted, speakAlert]);
@@ -379,6 +387,13 @@ const NavigationView: React.FC<NavigationViewProps> = ({
           onLocationUpdate={() => {
             // Location updates handled by useNavigation
           }}
+          onMapReady={handleMapReady}
+        />
+
+        {/* Alert markers on map */}
+        <AlertMapMarkers 
+          map={mapInstance} 
+          alerts={alertsAhead}
         />
 
         {/* Speedometer - positioned bottom left of map */}
@@ -409,7 +424,7 @@ const NavigationView: React.FC<NavigationViewProps> = ({
       {/* Bottom Section */}
       <div className="safe-area-bottom">
         {/* Alerts Bar */}
-        <AlertsBar alerts={alertsAhead} />
+        <AlertsBar alerts={alertsAhead} onRefresh={refetchAlerts} />
 
         {/* Navigation Stats */}
         <NavigationStats

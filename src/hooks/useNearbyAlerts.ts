@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import type { Database } from '@/integrations/supabase/types';
-
-type AlertType = Database['public']['Enums']['alert_type'];
+import type { ExtendedAlertType } from '@/types/alerts';
 
 export interface NearbyAlert {
   id: string;
-  alert_type: AlertType;
+  alert_type: ExtendedAlertType;
   latitude: number;
   longitude: number;
   description: string | null;
@@ -153,7 +151,7 @@ export const useNearbyAlerts = ({
   }, [enabled, fetchAlerts]);
 
   // Get alerts by type
-  const getAlertsByType = useCallback((type: AlertType): NearbyAlert[] => {
+  const getAlertsByType = useCallback((type: ExtendedAlertType): NearbyAlert[] => {
     return alerts.filter(alert => alert.alert_type === type);
   }, [alerts]);
 

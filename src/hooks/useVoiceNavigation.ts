@@ -308,20 +308,32 @@ function buildInstruction(
 
 function getAlertText(alertType: string, distance: number): string | null {
   const distanceKm = (distance / 1000).toFixed(1).replace('.', ',');
+  const distanceM = Math.round(distance);
+  const distText = distance >= 1000 ? `${distanceKm} quilômetros` : `${distanceM} metros`;
   
   switch (alertType) {
     case 'fiscalizacao':
-      return `Atenção! Fiscalização em ${distanceKm} quilômetros`;
+      return `Atenção! Fiscalização em ${distText}`;
     case 'acidente':
-      return `Cuidado! Acidente reportado em ${distanceKm} quilômetros`;
+      return `Cuidado! Acidente reportado em ${distText}`;
     case 'interditada':
-      return `Alerta! Via interditada em ${distanceKm} quilômetros`;
+      return `Alerta! Via interditada em ${distText}`;
     case 'ponte_baixa':
-      return `Atenção caminhoneiro! Ponte baixa em ${distanceKm} quilômetros`;
+      return `Atenção caminhoneiro! Ponte baixa em ${distText}`;
     case 'obra':
-      return `Obras na via em ${distanceKm} quilômetros`;
+      return `Obras na via em ${distText}`;
     case 'estacionamento_lotado':
-      return `Estacionamento lotado em ${distanceKm} quilômetros`;
+      return `Estacionamento lotado em ${distText}`;
+    case 'buraco':
+      return `Cuidado! Buraco na pista em ${distText}`;
+    case 'objeto_via':
+      return `Atenção! Objeto na via em ${distText}`;
+    case 'radar_fixo':
+      return `Radar fixo em ${distText}`;
+    case 'transito_lento':
+      return `Trânsito lento em ${distText}`;
+    case 'perigo':
+      return `Atenção! Perigo reportado em ${distText}`;
     default:
       return null;
   }
