@@ -10,7 +10,7 @@ import Speedometer from './Speedometer';
 import StopNavigationDialog from './StopNavigationDialog';
 import { useNavigation, NavigationRoute } from '@/hooks/useNavigation';
 import { useNearbyAlerts } from '@/hooks/useNearbyAlerts';
-import { useVoiceNavigation } from '@/hooks/useVoiceNavigation';
+import { useVoiceNavigation, getAnnouncementThresholds } from '@/hooks/useVoiceNavigation';
 import { toast } from 'sonner';
 
 interface NavigationViewProps {
@@ -28,9 +28,21 @@ const NavigationView: React.FC<NavigationViewProps> = ({
   const [isMuted, setIsMuted] = useState(false);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [showStopDialog, setShowStopDialog] = useState(false);
+  
+  // Tracking refs for announcements
   const lastStepIndexRef = useRef<number>(-1);
   const announcedAlertsRef = useRef<Set<string>>(new Set());
   const hasAutoRecalculatedRef = useRef<boolean>(false);
+  const announcedDistancesRef = useRef<Map<number, Set<number>>>(new Map());
+  const hasAnnouncedRouteStartRef = useRef<boolean>(false);
+  const hasAnnouncedArrivalRef = useRef<boolean>(false);
+  const lastSpeedWarningRef = useRef<number>(0);
+  const lastProgressAnnouncementRef = useRef<number>(0);
+  
+  // Constants
+  const SPEED_WARNING_COOLDOWN = 30000; // 30 seconds
+  const SPEED_WARNING_TOLERANCE = 5; // km/h
+  const PROGRESS_INTERVAL = 600000; // 10 minutes
   
   const {
     isActive,
@@ -58,8 +70,18 @@ const NavigationView: React.FC<NavigationViewProps> = ({
     enabled: isActive,
   });
 
-  // Voice navigation
-  const { speakInstruction, speakAlert, stop: stopVoice, isSpeaking } = useVoiceNavigation({
+  // Voice navigation with all new functions
+  const { 
+    speakInstruction, 
+    speakAlert, 
+    speakRouteStart,
+    speakSpeedWarning,
+    speakProgress,
+    speakRecalculating,
+    speakArrival,
+    stop: stopVoice, 
+    isSpeaking 
+  } = useVoiceNavigation({
     enabled: !isMuted,
     onError: (error) => {
       console.error('Voice navigation error:', error);
@@ -72,27 +94,92 @@ const NavigationView: React.FC<NavigationViewProps> = ({
   const alertsAhead = getAlertsAhead(10000); // 10km ahead
   const distanceToNextManeuver = currentStep?.distance || 0;
 
-  // Speak instructions when step changes or distance thresholds are met
+  // Announce route start when navigation begins
+  useEffect(() => {
+    if (isActive && route && !isMuted && !hasAnnouncedRouteStartRef.current) {
+      const timer = setTimeout(() => {
+        speakRouteStart(route.distance, route.duration, route.destination.name);
+        hasAnnouncedRouteStartRef.current = true;
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [isActive, route, isMuted, speakRouteStart]);
+
+  // Smart maneuver announcements with adaptive thresholds
   useEffect(() => {
     if (!currentStep || isMuted) return;
 
     const stepIndex = route.steps.findIndex(s => s === currentStep);
-    const shouldAnnounce = 
-      stepIndex !== lastStepIndexRef.current || // New step
-      (distanceToNextManeuver <= 500 && distanceToNextManeuver > 400) || // 500m warning
-      (distanceToNextManeuver <= 200 && distanceToNextManeuver > 150) || // 200m warning
-      (distanceToNextManeuver <= 100 && distanceToNextManeuver > 50); // 100m warning
-
-    if (shouldAnnounce) {
+    
+    // Reset tracking when step changes
+    if (stepIndex !== lastStepIndexRef.current) {
       lastStepIndexRef.current = stepIndex;
-      speakInstruction(
-        currentStep.maneuver.type,
-        currentStep.maneuver.modifier,
-        distanceToNextManeuver,
-        currentStep.name
-      );
+      // Clear old steps from tracking
+      announcedDistancesRef.current.forEach((_, key) => {
+        if (key < stepIndex) {
+          announcedDistancesRef.current.delete(key);
+        }
+      });
+    }
+
+    // Get adaptive thresholds for this step
+    const thresholds = getAnnouncementThresholds(currentStep.distance);
+    
+    // Initialize tracking for this step if needed
+    if (!announcedDistancesRef.current.has(stepIndex)) {
+      announcedDistancesRef.current.set(stepIndex, new Set());
+    }
+    const announced = announcedDistancesRef.current.get(stepIndex)!;
+    
+    // Find threshold to announce
+    for (const threshold of thresholds) {
+      if (distanceToNextManeuver <= threshold && !announced.has(threshold)) {
+        announced.add(threshold);
+        speakInstruction(
+          currentStep.maneuver.type,
+          currentStep.maneuver.modifier,
+          distanceToNextManeuver,
+          currentStep.name
+        );
+        break; // Only one announcement per cycle
+      }
     }
   }, [currentStep, distanceToNextManeuver, isMuted, speakInstruction, route.steps]);
+
+  // Detect and announce arrival
+  useEffect(() => {
+    if (!currentStep || isMuted || hasAnnouncedArrivalRef.current) return;
+    
+    if (currentStep.maneuver.type === 'arrive' && distanceToNextManeuver < 50) {
+      hasAnnouncedArrivalRef.current = true;
+      speakArrival(currentStep.maneuver.modifier);
+    }
+  }, [currentStep, distanceToNextManeuver, isMuted, speakArrival]);
+
+  // Speed warning when exceeding limit
+  useEffect(() => {
+    if (isMuted || !currentSpeedLimit || currentSpeed <= 0) return;
+    
+    const now = Date.now();
+    
+    if (currentSpeed > currentSpeedLimit + SPEED_WARNING_TOLERANCE) {
+      if (now - lastSpeedWarningRef.current > SPEED_WARNING_COOLDOWN) {
+        lastSpeedWarningRef.current = now;
+        speakSpeedWarning(currentSpeed, currentSpeedLimit);
+      }
+    }
+  }, [currentSpeed, currentSpeedLimit, isMuted, speakSpeedWarning]);
+
+  // Periodic progress announcements
+  useEffect(() => {
+    if (isMuted || !eta || distanceRemaining <= 500) return;
+    
+    const now = Date.now();
+    if (now - lastProgressAnnouncementRef.current > PROGRESS_INTERVAL) {
+      lastProgressAnnouncementRef.current = now;
+      speakProgress(distanceRemaining, eta);
+    }
+  }, [distanceRemaining, eta, isMuted, speakProgress]);
 
   // Announce alerts ahead
   useEffect(() => {
@@ -110,6 +197,12 @@ const NavigationView: React.FC<NavigationViewProps> = ({
   // Start navigation when component mounts
   useEffect(() => {
     startNavigation(route);
+    
+    // Reset announcement tracking
+    hasAnnouncedRouteStartRef.current = false;
+    hasAnnouncedArrivalRef.current = false;
+    announcedDistancesRef.current.clear();
+    lastProgressAnnouncementRef.current = Date.now();
     
     // Draw route on map after map is ready
     const timer = setTimeout(() => {
@@ -132,6 +225,11 @@ const NavigationView: React.FC<NavigationViewProps> = ({
     setIsRecalculating(true);
     hasAutoRecalculatedRef.current = true;
     
+    // Announce recalculation
+    if (!isMuted) {
+      speakRecalculating();
+    }
+    
     try {
       toast.loading('Recalculando rota...', { id: 'recalculating' });
       
@@ -140,6 +238,10 @@ const NavigationView: React.FC<NavigationViewProps> = ({
       if (newRoute) {
         updateRoute(newRoute);
         
+        // Reset announcement tracking for new route
+        announcedDistancesRef.current.clear();
+        lastStepIndexRef.current = -1;
+        
         // Redraw route on map
         if (mapRef.current) {
           mapRef.current.clearRoute();
@@ -147,11 +249,6 @@ const NavigationView: React.FC<NavigationViewProps> = ({
         }
         
         toast.success('Rota recalculada!', { id: 'recalculating' });
-        
-        // Announce recalculation
-        if (!isMuted) {
-          speakInstruction('depart', undefined, newRoute.distance, undefined);
-        }
       } else {
         toast.error('Não foi possível recalcular a rota', { id: 'recalculating' });
       }
@@ -161,7 +258,7 @@ const NavigationView: React.FC<NavigationViewProps> = ({
     } finally {
       setIsRecalculating(false);
     }
-  }, [userPosition, isRecalculating, onRecalculateRoute, updateRoute, isMuted, speakInstruction]);
+  }, [userPosition, isRecalculating, onRecalculateRoute, updateRoute, isMuted, speakRecalculating]);
 
   // Handle off-route detection - automatic recalculation
   useEffect(() => {
