@@ -1,29 +1,49 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertTriangle, X, Construction, Shield, ParkingCircle, AlertCircle, Car, Hammer } from 'lucide-react';
+import { 
+  AlertTriangle, 
+  X, 
+  Construction, 
+  Shield, 
+  ParkingCircle, 
+  AlertCircle, 
+  Car, 
+  Hammer,
+  CircleDot,
+  Package,
+  Radar,
+  AlertOctagon
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { getUserFriendlyError } from '@/lib/errorUtils';
-import type { Database } from '@/integrations/supabase/types';
-
-type AlertType = Database['public']['Enums']['alert_type'];
+import type { ExtendedAlertType } from '@/types/alerts';
 
 interface AlertOption {
-  type: AlertType;
+  type: ExtendedAlertType;
   label: string;
   icon: React.ReactNode;
   color: string;
+  category: 'perigo' | 'transito' | 'fiscalizacao';
 }
 
 const alertOptions: AlertOption[] = [
-  { type: 'interditada', label: 'Via Interditada', icon: <Construction className="h-6 w-6" />, color: 'bg-destructive' },
-  { type: 'fiscalizacao', label: 'Fiscalização', icon: <Shield className="h-6 w-6" />, color: 'bg-warning' },
-  { type: 'estacionamento_lotado', label: 'Estacionamento Lotado', icon: <ParkingCircle className="h-6 w-6" />, color: 'bg-info' },
-  { type: 'ponte_baixa', label: 'Ponte Baixa', icon: <AlertCircle className="h-6 w-6" />, color: 'bg-destructive' },
-  { type: 'acidente', label: 'Acidente', icon: <Car className="h-6 w-6" />, color: 'bg-warning' },
-  { type: 'obra', label: 'Obra na Via', icon: <Hammer className="h-6 w-6" />, color: 'bg-info' },
+  // Perigos
+  { type: 'interditada', label: 'Via Interditada', icon: <Construction className="h-6 w-6" />, color: 'bg-destructive', category: 'perigo' },
+  { type: 'acidente', label: 'Acidente', icon: <Car className="h-6 w-6" />, color: 'bg-destructive', category: 'perigo' },
+  { type: 'buraco', label: 'Buraco', icon: <CircleDot className="h-6 w-6" />, color: 'bg-warning', category: 'perigo' },
+  { type: 'objeto_via', label: 'Objeto na Via', icon: <Package className="h-6 w-6" />, color: 'bg-warning', category: 'perigo' },
+  { type: 'perigo', label: 'Perigo', icon: <AlertOctagon className="h-6 w-6" />, color: 'bg-destructive', category: 'perigo' },
+  { type: 'ponte_baixa', label: 'Ponte Baixa', icon: <AlertCircle className="h-6 w-6" />, color: 'bg-warning', category: 'perigo' },
+  // Trânsito
+  { type: 'transito_lento', label: 'Trânsito Lento', icon: <Car className="h-6 w-6" />, color: 'bg-destructive/80', category: 'transito' },
+  { type: 'obra', label: 'Obra na Via', icon: <Hammer className="h-6 w-6" />, color: 'bg-warning', category: 'transito' },
+  { type: 'estacionamento_lotado', label: 'Estacionamento Lotado', icon: <ParkingCircle className="h-6 w-6" />, color: 'bg-info', category: 'transito' },
+  // Fiscalização
+  { type: 'fiscalizacao', label: 'Fiscalização', icon: <Shield className="h-6 w-6" />, color: 'bg-warning', category: 'fiscalizacao' },
+  { type: 'radar_fixo', label: 'Radar Fixo', icon: <Radar className="h-6 w-6" />, color: 'bg-primary', category: 'fiscalizacao' },
 ];
 
 interface QuickAlertButtonProps {
@@ -35,7 +55,7 @@ const QuickAlertButton: React.FC<QuickAlertButtonProps> = ({ userLocation }) => 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { user } = useAuth();
 
-  const handleAlert = async (alertType: AlertType) => {
+  const handleAlert = async (alertType: ExtendedAlertType) => {
     if (!user) {
       toast.error('Você precisa estar logado para reportar alertas.');
       return;
@@ -49,7 +69,9 @@ const QuickAlertButton: React.FC<QuickAlertButtonProps> = ({ userLocation }) => 
     setIsSubmitting(true);
 
     try {
-      const { error } = await supabase.from('alerts').insert({
+      // Use any type to bypass generated types
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error } = await (supabase as any).from('alerts').insert({
         user_id: user.id,
         alert_type: alertType,
         latitude: userLocation.lat,
@@ -66,6 +88,10 @@ const QuickAlertButton: React.FC<QuickAlertButtonProps> = ({ userLocation }) => 
       setIsSubmitting(false);
     }
   };
+
+  const perigoAlerts = alertOptions.filter(a => a.category === 'perigo');
+  const transitoAlerts = alertOptions.filter(a => a.category === 'transito');
+  const fiscalizacaoAlerts = alertOptions.filter(a => a.category === 'fiscalizacao');
 
   return (
     <>
@@ -104,7 +130,7 @@ const QuickAlertButton: React.FC<QuickAlertButtonProps> = ({ userLocation }) => 
               initial={{ opacity: 0, y: 100 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 100 }}
-              className="fixed bottom-0 left-0 right-0 z-40 p-4 safe-area-bottom"
+              className="fixed bottom-0 left-0 right-0 z-40 p-4 safe-area-bottom max-h-[80vh] overflow-y-auto"
             >
               <div className="bg-card rounded-2xl shadow-xl p-4">
                 <div className="flex items-center justify-between mb-4">
@@ -118,13 +144,51 @@ const QuickAlertButton: React.FC<QuickAlertButtonProps> = ({ userLocation }) => 
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
-                  {alertOptions.map((option) => (
+                {/* Perigos Section */}
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Perigos</p>
+                <div className="grid grid-cols-3 gap-2 mb-4">
+                  {perigoAlerts.map((option) => (
                     <button
                       key={option.type}
                       onClick={() => handleAlert(option.type)}
                       disabled={isSubmitting}
-                      className={`flex flex-col items-center gap-2 p-4 rounded-xl ${option.color} text-white transition-all hover:scale-105 active:scale-95 disabled:opacity-50`}
+                      className={`flex flex-col items-center gap-1.5 p-3 rounded-xl ${option.color} text-white transition-all hover:scale-105 active:scale-95 disabled:opacity-50`}
+                    >
+                      {option.icon}
+                      <span className="text-xs font-medium text-center leading-tight">
+                        {option.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Trânsito Section */}
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Trânsito</p>
+                <div className="grid grid-cols-3 gap-2 mb-4">
+                  {transitoAlerts.map((option) => (
+                    <button
+                      key={option.type}
+                      onClick={() => handleAlert(option.type)}
+                      disabled={isSubmitting}
+                      className={`flex flex-col items-center gap-1.5 p-3 rounded-xl ${option.color} text-white transition-all hover:scale-105 active:scale-95 disabled:opacity-50`}
+                    >
+                      {option.icon}
+                      <span className="text-xs font-medium text-center leading-tight">
+                        {option.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Fiscalização Section */}
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Fiscalização</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {fiscalizacaoAlerts.map((option) => (
+                    <button
+                      key={option.type}
+                      onClick={() => handleAlert(option.type)}
+                      disabled={isSubmitting}
+                      className={`flex flex-col items-center gap-1.5 p-3 rounded-xl ${option.color} text-white transition-all hover:scale-105 active:scale-95 disabled:opacity-50`}
                     >
                       {option.icon}
                       <span className="text-xs font-medium text-center leading-tight">

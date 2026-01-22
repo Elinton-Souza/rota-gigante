@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      alert_votes: {
+        Row: {
+          alert_id: string
+          created_at: string
+          id: string
+          user_id: string
+          vote_type: string
+        }
+        Insert: {
+          alert_id: string
+          created_at?: string
+          id?: string
+          user_id: string
+          vote_type: string
+        }
+        Update: {
+          alert_id?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+          vote_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alert_votes_alert_id_fkey"
+            columns: ["alert_id"]
+            isOneToOne: false
+            referencedRelation: "alerts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alert_votes_alert_id_fkey"
+            columns: ["alert_id"]
+            isOneToOne: false
+            referencedRelation: "public_alerts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       alerts: {
         Row: {
           alert_type: Database["public"]["Enums"]["alert_type"]
@@ -238,6 +277,11 @@ export type Database = {
         | "ponte_baixa"
         | "acidente"
         | "obra"
+        | "buraco"
+        | "objeto_via"
+        | "radar_fixo"
+        | "transito_lento"
+        | "perigo"
       cargo_type: "comum" | "perigosa" | "inflamavel" | "refrigerada" | "viva"
     }
     CompositeTypes: {
@@ -373,6 +417,11 @@ export const Constants = {
         "ponte_baixa",
         "acidente",
         "obra",
+        "buraco",
+        "objeto_via",
+        "radar_fixo",
+        "transito_lento",
+        "perigo",
       ],
       cargo_type: ["comum", "perigosa", "inflamavel", "refrigerada", "viva"],
     },
