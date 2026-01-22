@@ -8,7 +8,8 @@ export interface GeocodeSuggestion {
   coordinates: {
     lat: number;
     lng: number;
-  };
+  } | null;
+  mapboxId: string;
   type: string;
 }
 
@@ -76,7 +77,14 @@ export const useGeocode = (options: UseGeocodeOptions = {}) => {
         return;
       }
 
-      const results = data.suggestions || [];
+      const results: GeocodeSuggestion[] = (data.suggestions || []).map((s: any) => ({
+        id: s.id,
+        name: s.name,
+        fullAddress: s.fullAddress,
+        coordinates: s.coordinates,
+        mapboxId: s.mapboxId || s.id,
+        type: s.type,
+      }));
       
       // Cache the results
       cacheRef.current.set(cacheKey, results);
@@ -96,6 +104,32 @@ export const useGeocode = (options: UseGeocodeOptions = {}) => {
       setIsLoading(false);
     }
   }, [proximity]);
+
+  // Retrieve coordinates for a suggestion by mapboxId
+  const retrieveCoordinates = useCallback(async (mapboxId: string): Promise<{ lat: number; lng: number } | null> => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session?.access_token) {
+        console.error('No session for retrieve');
+        return null;
+      }
+
+      const { data, error: fnError } = await supabase.functions.invoke('geocode', {
+        body: { retrieve: mapboxId },
+      });
+
+      if (fnError || data.error) {
+        console.error('Retrieve error:', fnError || data.error);
+        return null;
+      }
+
+      return data.coordinates || null;
+    } catch (err) {
+      console.error('Failed to retrieve coordinates:', err);
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
     // Clear previous timeout
@@ -134,5 +168,6 @@ export const useGeocode = (options: UseGeocodeOptions = {}) => {
     isLoading,
     error,
     clearSuggestions,
+    retrieveCoordinates,
   };
 };

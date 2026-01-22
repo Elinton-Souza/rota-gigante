@@ -29,9 +29,9 @@ serve(async (req) => {
     });
 
     const token = authHeader.replace('Bearer ', '');
-    const { data: claimsData, error: authError } = await supabase.auth.getClaims(token);
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
 
-    if (authError || !claimsData?.claims) {
+    if (authError || !user) {
       return new Response(
         JSON.stringify({ error: 'Não autorizado' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -46,8 +46,52 @@ serve(async (req) => {
       );
     }
 
-    const { query, proximity } = await req.json();
+    const body = await req.json();
+    const { query, proximity, retrieve } = body;
 
+    // Generate a session token for Search Box API
+    const sessionToken = crypto.randomUUID();
+
+    // Handle retrieve request (get coordinates from mapbox_id)
+    if (retrieve) {
+      console.log('Retrieving coordinates for mapbox_id:', retrieve, 'user:', user.id);
+
+      const retrieveUrl = `https://api.mapbox.com/search/searchbox/v1/retrieve/${encodeURIComponent(retrieve)}?access_token=${mapboxToken}&session_token=${sessionToken}`;
+
+      const response = await fetch(retrieveUrl);
+
+      if (!response.ok) {
+        console.error('Mapbox retrieve error:', response.status, await response.text());
+        return new Response(
+          JSON.stringify({ error: 'Erro ao buscar coordenadas' }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const data = await response.json();
+
+      if (data.features && data.features.length > 0) {
+        const feature = data.features[0];
+        const coordinates = {
+          lng: feature.geometry?.coordinates?.[0] || feature.properties?.coordinates?.longitude,
+          lat: feature.geometry?.coordinates?.[1] || feature.properties?.coordinates?.latitude,
+        };
+
+        console.log('Retrieved coordinates:', coordinates);
+
+        return new Response(
+          JSON.stringify({ coordinates }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({ error: 'Coordenadas não encontradas' }),
+        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Handle search/suggest request
     if (!query || typeof query !== 'string' || query.trim().length < 2) {
       return new Response(
         JSON.stringify({ suggestions: [] }),
@@ -55,15 +99,18 @@ serve(async (req) => {
       );
     }
 
-    console.log('Geocoding query:', query, 'proximity:', proximity, 'user:', claimsData.claims.sub);
+    console.log('Searching query:', query, 'proximity:', proximity, 'user:', user.id);
 
-    // Build Mapbox Geocoding API URL
+    // Build Mapbox Search Box API URL
     const params = new URLSearchParams({
       access_token: mapboxToken,
-      country: 'BR',
+      q: query.trim(),
       language: 'pt',
-      limit: '5',
-      types: 'address,poi,locality,place,neighborhood',
+      country: 'BR',
+      limit: '8',
+      session_token: sessionToken,
+      // POI categories that are relevant for navigation
+      types: 'poi,address,place,locality,neighborhood,street',
     });
 
     // Add proximity if user location is available
@@ -71,13 +118,12 @@ serve(async (req) => {
       params.append('proximity', `${proximity.lng},${proximity.lat}`);
     }
 
-    const encodedQuery = encodeURIComponent(query.trim());
-    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodedQuery}.json?${params.toString()}`;
+    const url = `https://api.mapbox.com/search/searchbox/v1/suggest?${params.toString()}`;
 
     const response = await fetch(url);
-    
+
     if (!response.ok) {
-      console.error('Mapbox geocoding error:', response.status, await response.text());
+      console.error('Mapbox search error:', response.status, await response.text());
       return new Response(
         JSON.stringify({ error: 'Erro ao buscar endereços' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -86,16 +132,16 @@ serve(async (req) => {
 
     const data = await response.json();
 
-    // Transform Mapbox response to our format
-    const suggestions = data.features?.map((feature: any) => ({
-      id: feature.id,
-      name: feature.text || feature.place_name?.split(',')[0] || '',
-      fullAddress: feature.place_name || '',
-      coordinates: {
-        lng: feature.center[0],
-        lat: feature.center[1],
-      },
-      type: feature.place_type?.[0] || 'place',
+    // Transform Search Box API response to our format
+    const suggestions = data.suggestions?.map((item: any) => ({
+      id: item.mapbox_id,
+      mapboxId: item.mapbox_id,
+      name: item.name || item.place_formatted?.split(',')[0] || '',
+      fullAddress: item.full_address || item.place_formatted || '',
+      // Search Box suggest endpoint doesn't return coordinates directly
+      // They need to be retrieved separately using the retrieve endpoint
+      coordinates: null,
+      type: item.feature_type || 'place',
     })) || [];
 
     console.log(`Found ${suggestions.length} suggestions`);
