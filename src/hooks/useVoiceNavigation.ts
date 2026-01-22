@@ -124,14 +124,54 @@ export const useVoiceNavigation = ({ enabled, onError }: VoiceNavigationOptions)
     processQueue();
   }, [enabled, isSpeaking, processQueue]);
 
+  // Announce route start
+  const speakRouteStart = useCallback((
+    totalDistance: number,
+    totalDuration: number,
+    destinationName: string
+  ) => {
+    const distText = totalDistance >= 1000 
+      ? `${(totalDistance / 1000).toFixed(0)} quilômetros`
+      : `${Math.round(totalDistance)} metros`;
+    const durationMin = Math.round(totalDuration / 60);
+    const text = `Iniciando navegação para ${destinationName}. Distância total: ${distText}. Tempo estimado: ${durationMin} minutos.`;
+    speak(text, 'high');
+  }, [speak]);
+
+  // Announce speed warning
+  const speakSpeedWarning = useCallback((currentSpeed: number, speedLimit: number) => {
+    speak(`Atenção! Você está a ${Math.round(currentSpeed)} quilômetros por hora. O limite é ${speedLimit}.`, 'high');
+  }, [speak]);
+
+  // Announce periodic progress
+  const speakProgress = useCallback((distanceRemaining: number, eta: Date) => {
+    const distText = distanceRemaining >= 1000 
+      ? `${(distanceRemaining / 1000).toFixed(1).replace('.', ',')} quilômetros`
+      : `${Math.round(distanceRemaining)} metros`;
+    const etaText = eta.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    speak(`Faltam ${distText}. Chegada prevista às ${etaText}.`, 'normal');
+  }, [speak]);
+
+  // Announce route recalculation
+  const speakRecalculating = useCallback(() => {
+    speak('Recalculando rota.', 'high');
+  }, [speak]);
+
+  // Announce arrival
+  const speakArrival = useCallback((side?: string) => {
+    const text = side 
+      ? `Você chegou ao seu destino, à sua ${side === 'left' ? 'esquerda' : 'direita'}.`
+      : 'Você chegou ao seu destino.';
+    speak(text, 'high');
+  }, [speak]);
+
   const speakInstruction = useCallback((
     maneuverType: string,
     maneuverModifier: string | undefined,
     distance: number,
     streetName?: string
   ) => {
-    const distanceText = formatDistance(distance);
-    const instruction = buildInstruction(maneuverType, maneuverModifier, distanceText, streetName);
+    const instruction = buildInstruction(maneuverType, maneuverModifier, distance, streetName);
     
     if (instruction) {
       // Use high priority for immediate maneuvers
@@ -161,87 +201,103 @@ export const useVoiceNavigation = ({ enabled, onError }: VoiceNavigationOptions)
     speak,
     speakInstruction,
     speakAlert,
+    speakRouteStart,
+    speakSpeedWarning,
+    speakProgress,
+    speakRecalculating,
+    speakArrival,
     stop,
     isSpeaking,
   };
 };
 
-// Helper functions for Portuguese instructions
-function formatDistance(meters: number): string {
-  if (meters < 100) {
-    return 'em breve';
-  } else if (meters < 1000) {
-    const rounded = Math.round(meters / 50) * 50;
-    return `em ${rounded} metros`;
+// Get adaptive announcement thresholds based on step distance
+export function getAnnouncementThresholds(stepDistance: number): number[] {
+  if (stepDistance > 5000) {
+    // Long segment: announce at 2km, 500m, 200m, 50m
+    return [2000, 500, 200, 50];
+  } else if (stepDistance > 1000) {
+    // Medium segment: announce at 500m, 200m, 50m
+    return [500, 200, 50];
   } else {
-    const km = (meters / 1000).toFixed(1).replace('.', ',');
-    return `em ${km} quilômetros`;
+    // Short segment: announce at 200m, 50m
+    return [200, 50];
   }
 }
 
+// Get instruction prefix based on distance
+export function getInstructionPrefix(distance: number): string {
+  if (distance <= 50) return 'Agora';
+  if (distance <= 200) return 'Em breve';
+  if (distance <= 500) return `Em ${Math.round(distance / 50) * 50} metros`;
+  return `Em ${(distance / 1000).toFixed(1).replace('.', ',')} quilômetros`;
+}
+
+// Helper functions for Portuguese instructions
 function buildInstruction(
   type: string,
   modifier: string | undefined,
-  distanceText: string,
+  distance: number,
   streetName?: string
 ): string | null {
+  const prefix = getInstructionPrefix(distance);
   let action = '';
 
   switch (type) {
     case 'turn':
-      if (modifier === 'left') action = 'Vire à esquerda';
-      else if (modifier === 'right') action = 'Vire à direita';
-      else if (modifier === 'slight left') action = 'Vire levemente à esquerda';
-      else if (modifier === 'slight right') action = 'Vire levemente à direita';
-      else if (modifier === 'sharp left') action = 'Vire acentuadamente à esquerda';
-      else if (modifier === 'sharp right') action = 'Vire acentuadamente à direita';
-      else action = 'Vire';
+      if (modifier === 'left') action = 'vire à esquerda';
+      else if (modifier === 'right') action = 'vire à direita';
+      else if (modifier === 'slight left') action = 'vire levemente à esquerda';
+      else if (modifier === 'slight right') action = 'vire levemente à direita';
+      else if (modifier === 'sharp left') action = 'vire acentuadamente à esquerda';
+      else if (modifier === 'sharp right') action = 'vire acentuadamente à direita';
+      else action = 'vire';
       break;
     case 'continue':
     case 'new name':
-      action = 'Continue em frente';
+      action = 'continue em frente';
       break;
     case 'merge':
-      if (modifier === 'left') action = 'Entre à esquerda';
-      else if (modifier === 'right') action = 'Entre à direita';
-      else action = 'Entre na pista';
+      if (modifier === 'left') action = 'entre à esquerda';
+      else if (modifier === 'right') action = 'entre à direita';
+      else action = 'entre na pista';
       break;
     case 'on ramp':
     case 'off ramp':
-      if (modifier === 'left') action = 'Pegue a saída à esquerda';
-      else if (modifier === 'right') action = 'Pegue a saída à direita';
-      else action = 'Pegue a saída';
+      if (modifier === 'left') action = 'pegue a saída à esquerda';
+      else if (modifier === 'right') action = 'pegue a saída à direita';
+      else action = 'pegue a saída';
       break;
     case 'fork':
-      if (modifier === 'left') action = 'Mantenha-se à esquerda na bifurcação';
-      else if (modifier === 'right') action = 'Mantenha-se à direita na bifurcação';
-      else action = 'Siga pela bifurcação';
+      if (modifier === 'left') action = 'mantenha-se à esquerda na bifurcação';
+      else if (modifier === 'right') action = 'mantenha-se à direita na bifurcação';
+      else action = 'siga pela bifurcação';
       break;
     case 'roundabout':
     case 'rotary':
-      action = 'Entre na rotatória';
+      action = 'entre na rotatória';
       break;
     case 'roundabout turn':
     case 'exit roundabout':
-      action = 'Saia da rotatória';
+      action = 'saia da rotatória';
       break;
     case 'arrive':
       if (modifier === 'left') return 'Você chegou ao destino, à sua esquerda';
       else if (modifier === 'right') return 'Você chegou ao destino, à sua direita';
       return 'Você chegou ao seu destino';
     case 'depart':
-      action = 'Inicie o trajeto';
+      action = 'inicie o trajeto';
       break;
     case 'end of road':
-      if (modifier === 'left') action = 'No fim da rua, vire à esquerda';
-      else if (modifier === 'right') action = 'No fim da rua, vire à direita';
-      else action = 'Fim da rua';
+      if (modifier === 'left') action = 'no fim da rua, vire à esquerda';
+      else if (modifier === 'right') action = 'no fim da rua, vire à direita';
+      else action = 'fim da rua';
       break;
     default:
       return null;
   }
 
-  let instruction = `${distanceText}, ${action.toLowerCase()}`;
+  let instruction = `${prefix}, ${action}`;
   
   if (streetName && streetName !== '' && !streetName.includes('unnamed')) {
     instruction += ` na ${streetName}`;
