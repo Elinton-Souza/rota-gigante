@@ -25,11 +25,11 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
   const [selectedDestination, setSelectedDestination] = useState<GeocodeSuggestion | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [isRetrievingCoords, setIsRetrievingCoords] = useState(false);
 
-  const { query, setQuery, suggestions, isLoading, clearSuggestions, retrieveCoordinates } = useGeocode({
+  // Photon API returns coordinates directly - debounce 500ms for rate limiting
+  const { query, setQuery, suggestions, isLoading, clearSuggestions } = useGeocode({
     proximity: userLocation,
-    debounceMs: 300,
+    debounceMs: 500,
   });
 
   const { 
@@ -85,33 +85,12 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
     return `${minutes}min`;
   };
 
-  const handleSelectSuggestion = async (suggestion: GeocodeSuggestion) => {
+  // Photon API returns coordinates directly - no need for separate retrieve
+  const handleSelectSuggestion = (suggestion: GeocodeSuggestion) => {
     setQuery(suggestion.name);
     setShowSuggestions(false);
     clearSuggestions();
-
-    // If coordinates are already available, use them directly
-    if (suggestion.coordinates) {
-      setSelectedDestination(suggestion);
-      return;
-    }
-
-    // Otherwise, retrieve coordinates using mapboxId
-    setIsRetrievingCoords(true);
-    try {
-      const coords = await retrieveCoordinates(suggestion.mapboxId);
-      if (coords) {
-        setSelectedDestination({
-          ...suggestion,
-          coordinates: coords,
-        });
-      } else {
-        // Fallback: set destination without coords (will fail on route calculation)
-        setSelectedDestination(suggestion);
-      }
-    } finally {
-      setIsRetrievingCoords(false);
-    }
+    setSelectedDestination(suggestion);
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -143,7 +122,6 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
       fullAddress: destination.address || destination.name,
       type: 'place',
       coordinates: destination.coordinates,
-      mapboxId: `suggested-${destination.name}`,
     };
     setSelectedDestination(suggestion);
     setQuery(destination.name);
@@ -299,7 +277,7 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
           className="relative w-full mb-6"
         >
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground z-10" />
-          {(isLoading || isRetrievingCoords) && (
+          {isLoading && (
             <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground animate-spin z-10" />
           )}
           <Input
