@@ -1,8 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import mapboxgl from 'mapbox-gl';
+import DOMPurify from 'dompurify';
 import type { NearbyAlert } from '@/hooks/useNearbyAlerts';
 import { getAlertLabel, getAlertConfig } from '@/components/Navigation/AlertMarker';
 import type { ExtendedAlertType } from '@/types/alerts';
+
+// Helper to escape HTML for safe rendering
+const escapeHtml = (text: string): string => {
+  return DOMPurify.sanitize(text, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] });
+};
 
 interface AlertMapMarkersProps {
   map: mapboxgl.Map | null;
@@ -85,18 +91,21 @@ const AlertMapMarkers: React.FC<AlertMapMarkersProps> = ({ map, alerts, onAlertC
         onAlertClick?.(alert);
       });
 
-      // Create popup
+      // Create popup with sanitized content to prevent XSS
+      const alertLabel = escapeHtml(getAlertLabel(alert.alert_type as ExtendedAlertType));
+      const sanitizedDescription = alert.description ? escapeHtml(alert.description) : '';
+      
       const popup = new mapboxgl.Popup({
         offset: 25,
         closeButton: false,
         closeOnClick: false,
       }).setHTML(`
         <div style="padding: 8px;">
-          <strong>${getAlertLabel(alert.alert_type as ExtendedAlertType)}</strong>
+          <strong>${alertLabel}</strong>
           <p style="margin: 4px 0 0; font-size: 12px; color: #666;">
             ${alert.confirmations} confirmações
           </p>
-          ${alert.description ? `<p style="margin: 4px 0 0; font-size: 12px;">${alert.description}</p>` : ''}
+          ${sanitizedDescription ? `<p style="margin: 4px 0 0; font-size: 12px;">${sanitizedDescription}</p>` : ''}
         </div>
       `);
 
