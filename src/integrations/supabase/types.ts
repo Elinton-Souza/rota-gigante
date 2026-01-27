@@ -227,6 +227,33 @@ export type Database = {
         }
         Relationships: []
       }
+      user_api_usage: {
+        Row: {
+          created_at: string | null
+          endpoint: string
+          id: string
+          request_count: number | null
+          reset_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          endpoint: string
+          id?: string
+          request_count?: number | null
+          reset_at: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          endpoint?: string
+          id?: string
+          request_count?: number | null
+          reset_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       public_alerts: {
@@ -267,7 +294,16 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      check_rate_limit: {
+        Args: {
+          p_endpoint: string
+          p_max_requests: number
+          p_user_id: string
+          p_window_hours: number
+        }
+        Returns: boolean
+      }
+      cleanup_old_api_usage: { Args: never; Returns: undefined }
     }
     Enums: {
       alert_type:

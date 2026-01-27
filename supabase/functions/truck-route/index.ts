@@ -149,8 +149,9 @@ serve(async (req) => {
 
     if (!response.ok) {
       console.error('Mapbox API error:', data);
+      // Generic error - don't expose Mapbox API details to client
       return new Response(
-        JSON.stringify({ error: data.message || 'Error fetching route' }),
+        JSON.stringify({ error: 'Erro ao calcular rota. Por favor, tente novamente.' }),
         { status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }

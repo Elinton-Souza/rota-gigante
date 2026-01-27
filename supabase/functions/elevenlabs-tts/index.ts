@@ -37,6 +37,24 @@ serve(async (req) => {
       );
     }
 
+    const userId = claimsData.claims.sub as string;
+
+    // Check rate limit (50 requests per hour)
+    const { data: allowed, error: rlError } = await supabase.rpc('check_rate_limit', {
+      p_user_id: userId,
+      p_endpoint: 'elevenlabs-tts',
+      p_max_requests: 50,
+      p_window_hours: 1
+    });
+
+    if (rlError || !allowed) {
+      console.log('Rate limit exceeded for user:', userId);
+      return new Response(
+        JSON.stringify({ error: 'Limite de requisições excedido. Tente novamente em 1 hora.' }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const { text, voiceId = "onwK4e9ZLuTAKqWW03F9" } = await req.json(); // Daniel - Portuguese friendly voice
     const ELEVENLABS_API_KEY = Deno.env.get("ELEVENLABS_API_KEY");
 
@@ -53,7 +71,7 @@ serve(async (req) => {
       throw new Error("Text too long (max 5000 characters)");
     }
 
-    console.log("Generating TTS for user:", claimsData.claims.sub, "text:", text.substring(0, 50) + "...");
+    console.log("Generating TTS for user:", userId, "text:", text.substring(0, 50) + "...");
 
     const response = await fetch(
       `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`,
@@ -80,7 +98,11 @@ serve(async (req) => {
     if (!response.ok) {
       const errorText = await response.text();
       console.error("ElevenLabs API error:", response.status, errorText);
-      throw new Error(`ElevenLabs API error: ${response.status}`);
+      // Generic error - don't expose API details to client
+      return new Response(
+        JSON.stringify({ error: 'Erro ao gerar áudio' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     const audioBuffer = await response.arrayBuffer();
@@ -93,8 +115,9 @@ serve(async (req) => {
     });
   } catch (error) {
     console.error("TTS error:", error);
+    // Generic error - don't expose internal details to client
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
+      JSON.stringify({ error: 'Erro ao gerar áudio' }),
       {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
