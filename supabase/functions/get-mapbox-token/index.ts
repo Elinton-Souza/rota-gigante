@@ -61,9 +61,9 @@ serve(async (req) => {
     );
   } catch (error) {
     console.error('Error in get-mapbox-token:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    // Generic error - don't expose internal details to client
     return new Response(
-      JSON.stringify({ error: errorMessage }),
+      JSON.stringify({ error: 'Erro ao obter token do mapa' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
