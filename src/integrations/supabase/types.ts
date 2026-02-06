@@ -92,6 +92,42 @@ export type Database = {
         }
         Relationships: []
       }
+      driving_log: {
+        Row: {
+          break_minutes: number | null
+          created_at: string
+          distance_km: number | null
+          end_time: string | null
+          id: string
+          log_type: string
+          notes: string | null
+          start_time: string
+          user_id: string
+        }
+        Insert: {
+          break_minutes?: number | null
+          created_at?: string
+          distance_km?: number | null
+          end_time?: string | null
+          id?: string
+          log_type?: string
+          notes?: string | null
+          start_time?: string
+          user_id: string
+        }
+        Update: {
+          break_minutes?: number | null
+          created_at?: string
+          distance_km?: number | null
+          end_time?: string | null
+          id?: string
+          log_type?: string
+          notes?: string | null
+          start_time?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       navigation_history: {
         Row: {
           destination_address: string | null
@@ -175,6 +211,7 @@ export type Database = {
           axle_count: number | null
           cargo_type: Database["public"]["Enums"]["cargo_type"] | null
           created_at: string | null
+          driver_level: string | null
           driving_start_time: string | null
           fuel_consumption: number | null
           full_name: string | null
@@ -182,17 +219,21 @@ export type Database = {
           phone: string | null
           theme_mode: string | null
           total_driving_minutes: number | null
+          total_km_driven: number | null
+          total_trips: number | null
           updated_at: string | null
           vehicle_height: number | null
           vehicle_length: number | null
           vehicle_name: string | null
           vehicle_weight: number | null
           vehicle_width: number | null
+          xp_points: number | null
         }
         Insert: {
           axle_count?: number | null
           cargo_type?: Database["public"]["Enums"]["cargo_type"] | null
           created_at?: string | null
+          driver_level?: string | null
           driving_start_time?: string | null
           fuel_consumption?: number | null
           full_name?: string | null
@@ -200,17 +241,21 @@ export type Database = {
           phone?: string | null
           theme_mode?: string | null
           total_driving_minutes?: number | null
+          total_km_driven?: number | null
+          total_trips?: number | null
           updated_at?: string | null
           vehicle_height?: number | null
           vehicle_length?: number | null
           vehicle_name?: string | null
           vehicle_weight?: number | null
           vehicle_width?: number | null
+          xp_points?: number | null
         }
         Update: {
           axle_count?: number | null
           cargo_type?: Database["public"]["Enums"]["cargo_type"] | null
           created_at?: string | null
+          driver_level?: string | null
           driving_start_time?: string | null
           fuel_consumption?: number | null
           full_name?: string | null
@@ -218,12 +263,54 @@ export type Database = {
           phone?: string | null
           theme_mode?: string | null
           total_driving_minutes?: number | null
+          total_km_driven?: number | null
+          total_trips?: number | null
           updated_at?: string | null
           vehicle_height?: number | null
           vehicle_length?: number | null
           vehicle_name?: string | null
           vehicle_weight?: number | null
           vehicle_width?: number | null
+          xp_points?: number | null
+        }
+        Relationships: []
+      }
+      user_achievements: {
+        Row: {
+          achievement_name: string
+          achievement_type: string
+          alerts_confirmed: number | null
+          alerts_contributed: number | null
+          created_at: string
+          description: string | null
+          id: string
+          total_km: number | null
+          unlocked_at: string
+          user_id: string
+        }
+        Insert: {
+          achievement_name: string
+          achievement_type: string
+          alerts_confirmed?: number | null
+          alerts_contributed?: number | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          total_km?: number | null
+          unlocked_at?: string
+          user_id: string
+        }
+        Update: {
+          achievement_name?: string
+          achievement_type?: string
+          alerts_confirmed?: number | null
+          alerts_contributed?: number | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          total_km?: number | null
+          unlocked_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -318,6 +405,9 @@ export type Database = {
         | "radar_fixo"
         | "transito_lento"
         | "perigo"
+        | "balanca"
+        | "restricao_circulacao"
+        | "posto_apoio"
       cargo_type: "comum" | "perigosa" | "inflamavel" | "refrigerada" | "viva"
     }
     CompositeTypes: {
@@ -458,6 +548,9 @@ export const Constants = {
         "radar_fixo",
         "transito_lento",
         "perigo",
+        "balanca",
+        "restricao_circulacao",
+        "posto_apoio",
       ],
       cargo_type: ["comum", "perigosa", "inflamavel", "refrigerada", "viva"],
     },

@@ -11,6 +11,7 @@ import ResetPassword from "./pages/ResetPassword";
 import Vehicle from "./pages/Vehicle";
 import Settings from "./pages/Settings";
 import POIs from "./pages/POIs";
+import DrivingLog from "./pages/DrivingLog";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -30,6 +31,7 @@ const App = () => (
               <Route path="/vehicle" element={<Vehicle />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/pois" element={<POIs />} />
+              <Route path="/driving-log" element={<DrivingLog />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>

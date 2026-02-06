@@ -1,12 +1,12 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Truck, Settings, LogOut, Moon, Sun, Monitor, User, MapPin, Fuel, Coffee } from 'lucide-react';
+import { X, Truck, Settings, LogOut, Moon, Sun, Monitor, User, MapPin, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useProfile } from '@/hooks/useProfile';
 import { useNavigate } from 'react-router-dom';
-
+import DrivingStatusCard from '@/components/DrivingLog/DrivingStatusCard';
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
@@ -88,8 +88,24 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 </div>
               </div>
 
+              {/* Driving Status Card */}
+              <div className="px-4 py-2">
+                <DrivingStatusCard compact />
+              </div>
+
               {/* Navigation */}
               <nav className="flex-1 p-4 space-y-2">
+                <button
+                  onClick={() => handleNavigation('/driving-log')}
+                  className="w-full flex items-center gap-3 p-4 rounded-xl text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
+                >
+                  <BookOpen className="h-5 w-5 text-sidebar-primary" />
+                  <div className="text-left">
+                    <p className="font-medium">Diário de Bordo</p>
+                    <p className="text-xs text-sidebar-foreground/70">Lei 13.103/2015</p>
+                  </div>
+                </button>
+
                 <button
                   onClick={() => handleNavigation('/vehicle')}
                   className="w-full flex items-center gap-3 p-4 rounded-xl text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
@@ -112,7 +128,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 >
                   <MapPin className="h-5 w-5 text-sidebar-primary" />
                   <div className="text-left">
-                    <p className="font-medium">Pontos de Interesse</p>
+                    <p className="font-medium">Pontos de Apoio</p>
                     <p className="text-xs text-sidebar-foreground/70">Postos, paradas, balanças</p>
                   </div>
                 </button>
