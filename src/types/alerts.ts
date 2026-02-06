@@ -1,4 +1,4 @@
-// Extended alert types until Supabase types regenerate
+// Extended alert types - includes new trucker-specific types
 export type ExtendedAlertType = 
   | 'interditada'
   | 'fiscalizacao'
@@ -10,7 +10,11 @@ export type ExtendedAlertType =
   | 'objeto_via'
   | 'radar_fixo'
   | 'transito_lento'
-  | 'perigo';
+  | 'perigo'
+  // New trucker-specific types
+  | 'balanca'
+  | 'restricao_circulacao'
+  | 'posto_apoio';
 
 export interface AlertVote {
   id: string;

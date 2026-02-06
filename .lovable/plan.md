@@ -1,257 +1,113 @@
+# Plano de Diferenciação - Rota Gigante
 
-# Análise de Originalidade e Sugestões de Diferenciação
+## Status: Fase 1 Implementada ✅
 
-## Resumo Executivo
-
-O **Rota Gigante** já possui um diferencial claro: foco em **caminhoneiros e motoristas de ônibus**. No entanto, algumas funcionalidades ainda se assemelham muito ao Waze. Esta análise identifica os pontos de similaridade e propõe melhorias exclusivas que tornarão o app único no mercado brasileiro.
-
----
-
-## Análise de Similaridades com o Waze
-
-### Funcionalidades que se Assemelham
-
-| Funcionalidade | No Rota Gigante | No Waze |
-|----------------|-----------------|---------|
-| Alertas colaborativos | Via Interditada, Acidente, Radar | Idêntico |
-| Sistema de votação (confirmar/negar) | Presente | Presente |
-| Navegação turn-by-turn com voz | Presente | Presente |
-| Velocímetro com limite de velocidade | Presente | Presente |
-| Recálculo automático de rota | Presente | Presente |
-| Barra de alertas próximos | Presente | Presente |
-
-### Funcionalidades Exclusivas Atuais (Diferenciais)
-
-| Funcionalidade | Descrição |
-|----------------|-----------|
-| Perfil de veículo com dimensões | Altura, largura, comprimento, peso |
-| Templates de caminhões brasileiros | Toco, Truck, Carreta, Bitrem |
-| Alerta "Ponte Baixa" | Específico para veículos altos |
-| Tipo de carga | Comum, Perigosa, Inflamável, Refrigerada, Viva |
-| Número de eixos | Para cálculo de pedágios |
+## Objetivo
+Diferenciar o Rota Gigante do Waze, focando nas necessidades específicas de caminhoneiros e motoristas de ônibus brasileiros.
 
 ---
 
-## Propostas de Diferenciação
+## Fase 1 - Impacto Imediato ✅ CONCLUÍDA
 
-### 1. Diário de Bordo Digital (Lei do Motorista)
+### ✅ 1. Diário de Bordo Digital (Lei 13.103/2015)
+- **Tabela**: `driving_log` criada
+- **Hook**: `useDrivingLog.ts` implementado
+- **Componentes**: 
+  - `DrivingStatusCard.tsx` - Controle de jornada
+  - `DrivingLogHistory.tsx` - Histórico de registros
+- **Página**: `/driving-log` adicionada
+- **Funcionalidades**:
+  - Registro automático de tempo de condução
+  - Alertas de pausa obrigatória (5h30 contínuas)
+  - Limite diário de 10 horas
+  - Registro de pausas de 30 minutos
 
-**Problema**: Caminhoneiros precisam cumprir a Lei 13.103/2015 (Lei do Caminhoneiro) que obriga pausas de descanso e limita jornada de trabalho.
+### ✅ 2. Renomear Alertas para Linguagem de Caminhoneiro
+- **Arquivo**: `alertUtils.ts` com mapeamento completo
+- **Componentes atualizados**:
+  - `AlertMarker.tsx` - Ícones e labels com gírias
+  - `QuickAlertButton.tsx` - Categorias atualizadas
 
-**Solução Proposta**:
-- Registro automático de tempo de condução
-- Alertas obrigatórios de pausa (30min a cada 4h, 11h de descanso diário)
-- Geração de relatório para fiscalização
-- Histórico de viagens com quilometragem
+### Mapeamento de Gírias Implementado:
+| Tipo Técnico | Gíria de Caminhoneiro |
+|--------------|----------------------|
+| fiscalizacao | Pista |
+| acidente | Sinistro |
+| interditada | Pista Fechada |
+| transito_lento | Retenção |
+| radar_fixo | Pardal |
+| buraco | Cratera |
+| obra | Tapa Buraco |
+| objeto_via | Carga Solta |
+| ponte_baixa | Viaduto Baixo |
+| estacionamento_lotado | Pátio Cheio |
 
-**Diferencial**: O Waze não possui nada relacionado à legislação trabalhista de motoristas profissionais.
+### ✅ 3. Novos Tipos de Alerta Específicos
+- **balanca** - Posto de Pesagem
+- **restricao_circulacao** - Proibido Caminhão
+- **posto_apoio** - Ponto de Apoio
+
+### ✅ 4. Sistema de Gamificação (Base)
+- **Tabela**: `user_achievements` criada
+- **Campos no perfil**: `total_km_driven`, `total_trips`, `driver_level`, `xp_points`
 
 ---
 
-### 2. Calculadora de Frete Inteligente
+## Fase 2 - Diferenciação Competitiva 🔲 PENDENTE
 
-**Problema**: Caminhoneiros autônomos precisam calcular se uma viagem é lucrativa considerando pedágios, combustível e desgaste.
-
-**Solução Proposta**:
+### 🔲 Calculadora de Frete
 - Estimativa de custo total da viagem
 - Cálculo de pedágios por eixo
-- Consumo de combustível baseado no perfil do veículo
-- Sugestão de valor mínimo de frete
-- Integração com tabela ANTT
+- Consumo de combustível
 
-**Diferencial**: Ferramenta de gestão financeira inexistente em apps de navegação tradicionais.
+### 🔲 Rede de Pontos de Apoio Verificados
+- Cadastro colaborativo
+- Avaliações específicas (segurança, pátio, chuveiro)
+- Preços atualizados
 
----
-
-### 3. Rede de Pontos de Apoio Verificados
-
-**Problema**: Caminhoneiros precisam de locais seguros para pernoite, banho e alimentação.
-
-**Solução Proposta**:
-- Cadastro colaborativo de pontos de apoio
-- Avaliações com critérios específicos (segurança, pátio, chuveiro, comida)
-- Fotos reais dos locais
-- Indicação de vagas disponíveis em tempo real
-- Preços atualizados (estacionamento, pernoite)
-
-**Diferencial**: Focado em necessidades reais do caminhoneiro, não apenas "postos de gasolina".
-
----
-
-### 4. Alertas de Restrição de Circulação
-
-**Problema**: Muitas cidades brasileiras proíbem circulação de caminhões em determinados horários ou vias.
-
-**Solução Proposta**:
-- Banco de dados de restrições municipais
-- Alertas de "zona proibida" antes de entrar
-- Horários de restrição (ex: São Paulo - Rodízio)
-- Rotas alternativas automáticas
-- Peso máximo permitido por via
-
-**Diferencial**: Informação crucial que o Waze não oferece para veículos pesados.
-
----
-
-### 5. Sistema de Gamificação Próprio
-
-**Problema**: O Waze usa pontos e avatares genéricos que não fazem sentido para caminhoneiros.
-
-**Solução Proposta**:
-- Sistema de "Estrada Rodada" (quilômetros acumulados)
-- Conquistas temáticas ("Desbravador do Nordeste", "Rei do Bitrem")
-- Rankings regionais entre motoristas
-- Selos de confiabilidade (alertas precisos)
-- Títulos profissionais (Bronze, Prata, Ouro, Diamante)
-
-**Diferencial**: Gamificação que valoriza a profissão e cria comunidade.
-
----
-
-### 6. Chat de Comunidade por Trecho
-
-**Problema**: Motoristas querem trocar informações em tempo real sobre condições da estrada.
-
-**Solução Proposta**:
-- Chat ativo apenas para quem está na mesma rodovia
-- Áudio-mensagens curtas (estilo walkie-talkie)
-- Canal específico por BR (ex: BR-101 Sul, BR-116 Norte)
-- Moderação automática por IA
-
-**Diferencial**: Comunicação contextual que o Waze não oferece.
-
----
-
-### 7. Modo Comboio
-
-**Problema**: Caminhoneiros frequentemente viajam em grupo para segurança.
-
-**Solução Proposta**:
-- Criar/entrar em comboio virtual
-- Ver posição dos colegas no mapa em tempo real
-- Compartilhar rota com o grupo
-- Alertas propagados para todo o comboio
-
-**Diferencial**: Funcionalidade social única para viagens em grupo.
-
----
-
-### 8. Integração com Balanças
-
-**Problema**: Multas por sobrepeso são frequentes e caras.
-
-**Solução Proposta**:
+### 🔲 Integração com Balanças
 - Localização de balanças rodoviárias
-- Alertas de fiscalização de peso
 - Calculadora de peso por eixo
-- Histórico de pesagens (manual)
-- Alerta se peso cadastrado excede limite da via
-
-**Diferencial**: Ferramenta de prevenção de multas específica.
 
 ---
 
-## Mudanças de Interface Sugeridas
+## Fase 3 - Comunidade 🔲 PENDENTE
 
-### Renomear Alertas para Linguagem de Caminhoneiro
+### 🔲 Sistema de Gamificação Completo
+- Conquistas temáticas
+- Rankings regionais
+- Títulos profissionais
 
-| Atual | Sugerido |
-|-------|----------|
-| Fiscalização | Pista (gíria comum) |
-| Acidente | Sinistro |
-| Via Interditada | Pista Fechada |
-| Trânsito Lento | Retenção |
+### 🔲 Chat por Trecho
+- Canal por BR
+- Áudio-mensagens
 
-### Identidade Visual
-
-- Ícones mais robustos (menos minimalistas)
-- Cores que remetam a logística (azul marinho, laranja)
-- Mascote próprio (ex: um caminhão estilizado)
+### 🔲 Modo Comboio
+- Grupos de viagem
+- Posição em tempo real
 
 ---
 
-## Priorização Recomendada
+## Arquivos Criados/Modificados
 
-### Fase 1 (Impacto Imediato)
-1. Diário de Bordo Digital
-2. Alertas de Restrição de Circulação
-3. Renomear alertas para linguagem profissional
+### Novos Arquivos
+- `src/lib/alertUtils.ts` - Utilitários de alertas com gírias
+- `src/hooks/useDrivingLog.ts` - Hook do diário de bordo
+- `src/components/DrivingLog/DrivingStatusCard.tsx` - Card de status
+- `src/components/DrivingLog/DrivingLogHistory.tsx` - Histórico
+- `src/pages/DrivingLog.tsx` - Página do diário
 
-### Fase 2 (Diferenciação Competitiva)
-4. Calculadora de Frete
-5. Rede de Pontos de Apoio
-6. Integração com Balanças
-
-### Fase 3 (Comunidade)
-7. Sistema de Gamificação
-8. Chat por Trecho
-9. Modo Comboio
-
----
-
-## Seção Técnica
-
-### Novas Tabelas Necessárias
-
-```text
-driving_log
-├── id (uuid)
-├── user_id (uuid)
-├── start_time (timestamp)
-├── end_time (timestamp)
-├── distance_km (numeric)
-├── break_taken (boolean)
-└── created_at (timestamp)
-
-support_points
-├── id (uuid)
-├── name (text)
-├── latitude (numeric)
-├── longitude (numeric)
-├── type (enum: posto, parada, oficina)
-├── has_shower (boolean)
-├── has_parking (boolean)
-├── has_restaurant (boolean)
-├── overnight_price (numeric)
-├── average_rating (numeric)
-└── created_at (timestamp)
-
-circulation_restrictions
-├── id (uuid)
-├── city (text)
-├── state (text)
-├── restriction_type (enum)
-├── start_hour (time)
-├── end_hour (time)
-├── applies_to (text[]) -- tipos de veículo
-├── polygon (geometry)
-└── source_url (text)
-
-user_achievements
-├── id (uuid)
-├── user_id (uuid)
-├── achievement_type (text)
-├── total_km (numeric)
-├── alerts_confirmed (integer)
-└── unlocked_at (timestamp)
-```
-
-### Edge Functions Necessárias
-
-- `calculate-freight` - Cálculo de custo de viagem
-- `check-restrictions` - Verificar restrições de circulação
-- `get-toll-prices` - Consultar preços de pedágios por eixo
-
-### Integrações Externas Sugeridas
-
-- ANTT API (tabela de frete)
-- Dados abertos de pedágios
-- OpenStreetMap para restrições de peso
+### Arquivos Modificados
+- `src/types/alerts.ts` - Novos tipos de alerta
+- `src/components/Navigation/AlertMarker.tsx` - Gírias nos labels
+- `src/components/Map/QuickAlertButton.tsx` - Novos alertas
+- `src/components/Sidebar/Sidebar.tsx` - Link para diário
+- `src/App.tsx` - Nova rota /driving-log
 
 ---
 
-## Conclusão
-
-O Rota Gigante já tem uma base sólida com foco em veículos pesados. As sugestões acima transformariam o app de um "Waze para caminhões" em uma **plataforma completa para o profissional de transporte rodoviário brasileiro**, com funcionalidades que nenhum concorrente oferece.
-
-O diferencial não está apenas na navegação, mas em resolver problemas reais da profissão: legislação trabalhista, gestão financeira, segurança e comunidade.
+## Tabelas Criadas no Banco
+- `driving_log` - Registros de jornada
+- `user_achievements` - Conquistas dos usuários
+- Novos valores no enum `alert_type`: balanca, restricao_circulacao, posto_apoio
+- Novos campos em `profiles`: total_km_driven, total_trips, driver_level, xp_points

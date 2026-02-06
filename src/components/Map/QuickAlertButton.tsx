@@ -12,7 +12,10 @@ import {
   CircleDot,
   Package,
   Radar,
-  AlertOctagon
+  AlertOctagon,
+  Scale,
+  Ban,
+  Coffee
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
@@ -23,27 +26,33 @@ import type { ExtendedAlertType } from '@/types/alerts';
 
 interface AlertOption {
   type: ExtendedAlertType;
-  label: string;
+  label: string; // Using trucker slang
+  formalLabel: string; // Formal label for accessibility
   icon: React.ReactNode;
   color: string;
-  category: 'perigo' | 'transito' | 'fiscalizacao';
+  category: 'perigo' | 'transito' | 'fiscalizacao' | 'apoio';
 }
 
+// Alert options with trucker slang (gíria de caminhoneiro)
 const alertOptions: AlertOption[] = [
   // Perigos
-  { type: 'interditada', label: 'Via Interditada', icon: <Construction className="h-6 w-6" />, color: 'bg-destructive', category: 'perigo' },
-  { type: 'acidente', label: 'Acidente', icon: <Car className="h-6 w-6" />, color: 'bg-destructive', category: 'perigo' },
-  { type: 'buraco', label: 'Buraco', icon: <CircleDot className="h-6 w-6" />, color: 'bg-warning', category: 'perigo' },
-  { type: 'objeto_via', label: 'Objeto na Via', icon: <Package className="h-6 w-6" />, color: 'bg-warning', category: 'perigo' },
-  { type: 'perigo', label: 'Perigo', icon: <AlertOctagon className="h-6 w-6" />, color: 'bg-destructive', category: 'perigo' },
-  { type: 'ponte_baixa', label: 'Ponte Baixa', icon: <AlertCircle className="h-6 w-6" />, color: 'bg-warning', category: 'perigo' },
+  { type: 'interditada', label: 'Pista Fechada', formalLabel: 'Via Interditada', icon: <Construction className="h-6 w-6" />, color: 'bg-destructive', category: 'perigo' },
+  { type: 'acidente', label: 'Sinistro', formalLabel: 'Acidente', icon: <Car className="h-6 w-6" />, color: 'bg-destructive', category: 'perigo' },
+  { type: 'buraco', label: 'Cratera', formalLabel: 'Buraco na Pista', icon: <CircleDot className="h-6 w-6" />, color: 'bg-warning', category: 'perigo' },
+  { type: 'objeto_via', label: 'Carga Solta', formalLabel: 'Objeto na Via', icon: <Package className="h-6 w-6" />, color: 'bg-warning', category: 'perigo' },
+  { type: 'perigo', label: 'Perigo', formalLabel: 'Perigo Geral', icon: <AlertOctagon className="h-6 w-6" />, color: 'bg-destructive', category: 'perigo' },
+  { type: 'ponte_baixa', label: 'Viaduto Baixo', formalLabel: 'Altura Limitada', icon: <AlertCircle className="h-6 w-6" />, color: 'bg-warning', category: 'perigo' },
   // Trânsito
-  { type: 'transito_lento', label: 'Trânsito Lento', icon: <Car className="h-6 w-6" />, color: 'bg-destructive/80', category: 'transito' },
-  { type: 'obra', label: 'Obra na Via', icon: <Hammer className="h-6 w-6" />, color: 'bg-warning', category: 'transito' },
-  { type: 'estacionamento_lotado', label: 'Estacionamento Lotado', icon: <ParkingCircle className="h-6 w-6" />, color: 'bg-info', category: 'transito' },
+  { type: 'transito_lento', label: 'Retenção', formalLabel: 'Trânsito Lento', icon: <Car className="h-6 w-6" />, color: 'bg-destructive/80', category: 'transito' },
+  { type: 'obra', label: 'Tapa Buraco', formalLabel: 'Obra na Via', icon: <Hammer className="h-6 w-6" />, color: 'bg-warning', category: 'transito' },
+  { type: 'estacionamento_lotado', label: 'Pátio Cheio', formalLabel: 'Estacionamento Lotado', icon: <ParkingCircle className="h-6 w-6" />, color: 'bg-info', category: 'transito' },
+  { type: 'restricao_circulacao', label: 'Proibido Caminhão', formalLabel: 'Restrição de Circulação', icon: <Ban className="h-6 w-6" />, color: 'bg-destructive', category: 'transito' },
   // Fiscalização
-  { type: 'fiscalizacao', label: 'Fiscalização', icon: <Shield className="h-6 w-6" />, color: 'bg-warning', category: 'fiscalizacao' },
-  { type: 'radar_fixo', label: 'Radar Fixo', icon: <Radar className="h-6 w-6" />, color: 'bg-primary', category: 'fiscalizacao' },
+  { type: 'fiscalizacao', label: 'Pista', formalLabel: 'Fiscalização', icon: <Shield className="h-6 w-6" />, color: 'bg-warning', category: 'fiscalizacao' },
+  { type: 'radar_fixo', label: 'Pardal', formalLabel: 'Radar Fixo', icon: <Radar className="h-6 w-6" />, color: 'bg-primary', category: 'fiscalizacao' },
+  { type: 'balanca', label: 'Balança', formalLabel: 'Posto de Pesagem', icon: <Scale className="h-6 w-6" />, color: 'bg-warning', category: 'fiscalizacao' },
+  // Apoio
+  { type: 'posto_apoio', label: 'Ponto de Apoio', formalLabel: 'Área de Descanso', icon: <Coffee className="h-6 w-6" />, color: 'bg-success', category: 'apoio' },
 ];
 
 interface QuickAlertButtonProps {
@@ -92,6 +101,7 @@ const QuickAlertButton: React.FC<QuickAlertButtonProps> = ({ userLocation }) => 
   const perigoAlerts = alertOptions.filter(a => a.category === 'perigo');
   const transitoAlerts = alertOptions.filter(a => a.category === 'transito');
   const fiscalizacaoAlerts = alertOptions.filter(a => a.category === 'fiscalizacao');
+  const apoioAlerts = alertOptions.filter(a => a.category === 'apoio');
 
   return (
     <>
@@ -182,13 +192,33 @@ const QuickAlertButton: React.FC<QuickAlertButtonProps> = ({ userLocation }) => 
 
                 {/* Fiscalização Section */}
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Fiscalização</p>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2 mb-4">
                   {fiscalizacaoAlerts.map((option) => (
                     <button
                       key={option.type}
                       onClick={() => handleAlert(option.type)}
                       disabled={isSubmitting}
                       className={`flex flex-col items-center gap-1.5 p-3 rounded-xl ${option.color} text-white transition-all hover:scale-105 active:scale-95 disabled:opacity-50`}
+                      title={option.formalLabel}
+                    >
+                      {option.icon}
+                      <span className="text-xs font-medium text-center leading-tight">
+                        {option.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Apoio Section */}
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Pontos de Apoio</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {apoioAlerts.map((option) => (
+                    <button
+                      key={option.type}
+                      onClick={() => handleAlert(option.type)}
+                      disabled={isSubmitting}
+                      className={`flex flex-col items-center gap-1.5 p-3 rounded-xl ${option.color} text-white transition-all hover:scale-105 active:scale-95 disabled:opacity-50`}
+                      title={option.formalLabel}
                     >
                       {option.icon}
                       <span className="text-xs font-medium text-center leading-tight">
