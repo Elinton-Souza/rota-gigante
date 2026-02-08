@@ -1,113 +1,259 @@
-# Plano de Diferenciação - Rota Gigante
 
-## Status: Fase 1 Implementada ✅
+# Plano: Calculadora de Frete Inteligente
 
-## Objetivo
-Diferenciar o Rota Gigante do Waze, focando nas necessidades específicas de caminhoneiros e motoristas de ônibus brasileiros.
+## Resumo
 
----
-
-## Fase 1 - Impacto Imediato ✅ CONCLUÍDA
-
-### ✅ 1. Diário de Bordo Digital (Lei 13.103/2015)
-- **Tabela**: `driving_log` criada
-- **Hook**: `useDrivingLog.ts` implementado
-- **Componentes**: 
-  - `DrivingStatusCard.tsx` - Controle de jornada
-  - `DrivingLogHistory.tsx` - Histórico de registros
-- **Página**: `/driving-log` adicionada
-- **Funcionalidades**:
-  - Registro automático de tempo de condução
-  - Alertas de pausa obrigatória (5h30 contínuas)
-  - Limite diário de 10 horas
-  - Registro de pausas de 30 minutos
-
-### ✅ 2. Renomear Alertas para Linguagem de Caminhoneiro
-- **Arquivo**: `alertUtils.ts` com mapeamento completo
-- **Componentes atualizados**:
-  - `AlertMarker.tsx` - Ícones e labels com gírias
-  - `QuickAlertButton.tsx` - Categorias atualizadas
-
-### Mapeamento de Gírias Implementado:
-| Tipo Técnico | Gíria de Caminhoneiro |
-|--------------|----------------------|
-| fiscalizacao | Pista |
-| acidente | Sinistro |
-| interditada | Pista Fechada |
-| transito_lento | Retenção |
-| radar_fixo | Pardal |
-| buraco | Cratera |
-| obra | Tapa Buraco |
-| objeto_via | Carga Solta |
-| ponte_baixa | Viaduto Baixo |
-| estacionamento_lotado | Pátio Cheio |
-
-### ✅ 3. Novos Tipos de Alerta Específicos
-- **balanca** - Posto de Pesagem
-- **restricao_circulacao** - Proibido Caminhão
-- **posto_apoio** - Ponto de Apoio
-
-### ✅ 4. Sistema de Gamificação (Base)
-- **Tabela**: `user_achievements` criada
-- **Campos no perfil**: `total_km_driven`, `total_trips`, `driver_level`, `xp_points`
+Vou implementar a **Calculadora de Frete** da Fase 2, uma ferramenta exclusiva que ajudará caminhoneiros autônomos a calcular se uma viagem é financeiramente viável. Esta funcionalidade não existe no Waze e é um diferencial competitivo significativo.
 
 ---
 
-## Fase 2 - Diferenciação Competitiva 🔲 PENDENTE
+## O que será criado
 
-### 🔲 Calculadora de Frete
-- Estimativa de custo total da viagem
+### 1. Interface Principal
+Uma nova página `/freight` com:
+- **Entrada de dados da viagem**: Origem, destino, peso da carga
+- **Resumo de custos**: Combustível, pedágios por eixo, desgaste
+- **Sugestão de frete mínimo**: Baseado na tabela ANTT atualizada
+- **Análise de rentabilidade**: Lucro estimado após custos
+
+### 2. Componentes de Cálculo
+- **Custo de combustível**: Usa o consumo cadastrado no veículo (km/l)
+- **Pedágios por eixo**: Tabela de valores diferenciados por número de eixos
+- **Custo operacional**: Desgaste de pneus, manutenção, INSS
+- **Piso mínimo ANTT**: Valores atualizados conforme resolução 6.064
+
+### 3. Dados da Tabela ANTT
+Implementação baseada nas tabelas oficiais:
+
+| Tipo de Carga | Fator de Ajuste |
+|---------------|-----------------|
+| Geral | 1.00 |
+| Granel Sólido | 0.95 |
+| Frigorificada | 1.15 |
+| Perigosa | 1.25 |
+| Conteinerizada | 1.10 |
+
+---
+
+## Fluxo do Usuário
+
+1. Acessa "Calculadora de Frete" pelo menu lateral
+2. Informa origem e destino (ou usa rota atual)
+3. Informa peso da carga e valor do frete oferecido
+4. Sistema calcula automaticamente:
+   - Distância total
+   - Custo de combustível (usando consumo do veículo)
+   - Valor dos pedágios (por número de eixos)
+   - Custos operacionais fixos
+   - Piso mínimo ANTT
+5. Exibe análise: "Vale a pena?" com lucro estimado
+
+---
+
+## Arquivos a serem criados
+
+### Nova Página
+```text
+src/pages/Freight.tsx
+```
+Interface principal da calculadora com formulário de entrada e cards de resultado.
+
+### Novos Componentes
+```text
+src/components/Freight/
+├── FreightCalculatorForm.tsx    # Formulário de entrada
+├── FreightCostBreakdown.tsx     # Detalhamento de custos
+├── FreightSummaryCard.tsx       # Resumo final
+└── ANTTReferenceCard.tsx        # Referência da tabela ANTT
+```
+
+### Novo Hook
+```text
+src/hooks/useFreightCalculator.ts
+```
+Lógica de cálculo com:
+- Fórmulas da tabela ANTT
 - Cálculo de pedágios por eixo
-- Consumo de combustível
+- Estimativa de custos operacionais
 
-### 🔲 Rede de Pontos de Apoio Verificados
-- Cadastro colaborativo
-- Avaliações específicas (segurança, pátio, chuveiro)
-- Preços atualizados
-
-### 🔲 Integração com Balanças
-- Localização de balanças rodoviárias
-- Calculadora de peso por eixo
-
----
-
-## Fase 3 - Comunidade 🔲 PENDENTE
-
-### 🔲 Sistema de Gamificação Completo
-- Conquistas temáticas
-- Rankings regionais
-- Títulos profissionais
-
-### 🔲 Chat por Trecho
-- Canal por BR
-- Áudio-mensagens
-
-### 🔲 Modo Comboio
-- Grupos de viagem
-- Posição em tempo real
+### Biblioteca de Dados
+```text
+src/lib/freightData.ts
+```
+Contendo:
+- Tabela de pedágios por eixo (valores médios por região)
+- Coeficientes da tabela ANTT
+- Custos operacionais padrão (pneus, manutenção)
 
 ---
 
-## Arquivos Criados/Modificados
+## Fórmulas de Cálculo
 
-### Novos Arquivos
-- `src/lib/alertUtils.ts` - Utilitários de alertas com gírias
-- `src/hooks/useDrivingLog.ts` - Hook do diário de bordo
-- `src/components/DrivingLog/DrivingStatusCard.tsx` - Card de status
-- `src/components/DrivingLog/DrivingLogHistory.tsx` - Histórico
-- `src/pages/DrivingLog.tsx` - Página do diário
+### Custo de Combustível
+```text
+Custo = (Distância_km / Consumo_km_l) × Preço_diesel
+```
 
-### Arquivos Modificados
-- `src/types/alerts.ts` - Novos tipos de alerta
-- `src/components/Navigation/AlertMarker.tsx` - Gírias nos labels
-- `src/components/Map/QuickAlertButton.tsx` - Novos alertas
-- `src/components/Sidebar/Sidebar.tsx` - Link para diário
-- `src/App.tsx` - Nova rota /driving-log
+### Pedágios (por eixo)
+```text
+Valor_pedagio = Base × Multiplicador_eixos
+
+Multiplicadores:
+- 2 eixos: 1.0×
+- 3 eixos: 1.5×
+- 4 eixos: 2.0×
+- 5 eixos: 2.5×
+- 6 eixos: 3.0×
+- 7+ eixos: 3.5×
+```
+
+### Piso Mínimo ANTT
+```text
+Frete_minimo = CCD × Distância × Fator_carga
+
+CCD (Custo por km Despachado) varia por eixo:
+- 2 eixos: R$ 4,08/km
+- 3 eixos: R$ 4,41/km
+- 4 eixos: R$ 4,74/km
+- 5 eixos: R$ 5,07/km
+- 6 eixos: R$ 5,40/km
+- 7+ eixos: R$ 6,06/km
+```
+
+### Custos Operacionais
+```text
+Custo_operacional = Distância × R$ 0,35/km
+(inclui pneus, manutenção, depreciação)
+```
 
 ---
 
-## Tabelas Criadas no Banco
-- `driving_log` - Registros de jornada
-- `user_achievements` - Conquistas dos usuários
-- Novos valores no enum `alert_type`: balanca, restricao_circulacao, posto_apoio
-- Novos campos em `profiles`: total_km_driven, total_trips, driver_level, xp_points
+## Integração com Sistema Existente
+
+### Sidebar
+Adicionar botão "Calculadora de Frete" com ícone de calculadora.
+
+### Veículo Ativo
+Usar dados do `perfil_veiculo`:
+- `numero_eixos` - para cálculo de pedágios e ANTT
+- `consumo_combustivel` - para custo de diesel
+- `tipo_carga` - para fator de ajuste ANTT
+- `peso` - para validações
+
+### Rota Calculada
+Opção de importar distância de uma rota já calculada (integração futura).
+
+---
+
+## Seção Técnica
+
+### Estrutura do Hook useFreightCalculator
+
+```typescript
+interface FreightInput {
+  distanceKm: number;
+  cargoWeightKg: number;
+  offeredFreight: number;
+  dieselPricePerLiter: number;
+  returnEmpty: boolean;
+  isHighPerformance: boolean;
+}
+
+interface FreightResult {
+  fuelCost: number;
+  tollsCost: number;
+  operationalCost: number;
+  totalCost: number;
+  anttMinimum: number;
+  profit: number;
+  profitMargin: number;
+  isProfitable: boolean;
+  recommendation: 'aceitar' | 'negociar' | 'recusar';
+}
+```
+
+### Tabela de Coeficientes ANTT (2024/2025)
+
+| Eixos | CCD (R$/km) | Operação Lotação |
+|-------|-------------|------------------|
+| 2 | 4.08 | Tabela A |
+| 3 | 4.41 | Tabela A |
+| 4 | 4.74 | Tabela A |
+| 5 | 5.07 | Tabela A |
+| 6 | 5.40 | Tabela A |
+| 7 | 5.73 | Tabela A |
+| 9 | 6.06 | Tabela A |
+
+### Edge Function (Opcional - Fase Futura)
+Para consulta de valores atualizados da ANTT e preços de diesel, pode-se criar:
+```text
+supabase/functions/antt-prices/index.ts
+```
+
+### Modificações no App.tsx
+```typescript
+<Route path="/freight" element={<Freight />} />
+```
+
+---
+
+## Resultado Esperado
+
+A calculadora exibirá:
+
+```text
+┌─────────────────────────────────────┐
+│  ANÁLISE DE FRETE                   │
+├─────────────────────────────────────┤
+│  Distância: 450 km                  │
+│  Tipo: Carga Refrigerada            │
+│  Eixos: 6                           │
+├─────────────────────────────────────┤
+│  CUSTOS                             │
+│  ├── Combustível: R$ 382,50         │
+│  ├── Pedágios: R$ 245,00            │
+│  └── Operacional: R$ 157,50         │
+│  ─────────────────                  │
+│  TOTAL: R$ 785,00                   │
+├─────────────────────────────────────┤
+│  FRETE OFERECIDO: R$ 1.200,00       │
+│  PISO ANTT: R$ 1.107,00             │
+├─────────────────────────────────────┤
+│  ✅ LUCRO ESTIMADO: R$ 415,00       │
+│  Margem: 34%                        │
+│  RECOMENDAÇÃO: ACEITAR              │
+└─────────────────────────────────────┘
+```
+
+---
+
+## Diferenciais Exclusivos
+
+Esta funcionalidade é **100% original** e não existe no Waze:
+
+1. **Foco profissional**: Feito para quem vive de frete
+2. **Tabela ANTT**: Conformidade legal brasileira
+3. **Integração com veículo**: Usa dados reais cadastrados
+4. **Análise de rentabilidade**: Ajuda na tomada de decisão
+5. **Custos por eixo**: Cálculo preciso de pedágios
+
+---
+
+## Arquivos Modificados
+
+| Arquivo | Modificação |
+|---------|-------------|
+| `src/App.tsx` | Nova rota `/freight` |
+| `src/components/Sidebar/Sidebar.tsx` | Botão da calculadora |
+| `.lovable/plan.md` | Atualizar status Fase 2 |
+
+---
+
+## Próximos Passos Após Aprovação
+
+1. Criar estrutura de dados `freightData.ts`
+2. Implementar hook `useFreightCalculator.ts`
+3. Criar componentes de UI
+4. Criar página `Freight.tsx`
+5. Adicionar no menu lateral
+6. Testar com diferentes cenários
