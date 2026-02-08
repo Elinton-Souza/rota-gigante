@@ -38,7 +38,7 @@ export const useProfile = () => {
       
       const { data, error } = await supabase
         .from('perfil_veiculo')
-        .select('altura, largura, comprimento, peso, numero_eixos')
+        .select('altura, largura, comprimento, peso, numero_eixos, consumo_combustivel, tipo_carga')
         .eq('user_id', user.id)
         .eq('ativo', true)
         .maybeSingle();
