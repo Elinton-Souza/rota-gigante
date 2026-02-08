@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Truck, Settings, LogOut, Moon, Sun, Monitor, User, MapPin, BookOpen } from 'lucide-react';
+import { X, Truck, Settings, LogOut, Moon, Sun, Monitor, User, MapPin, BookOpen, Calculator } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -103,6 +103,17 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                   <div className="text-left">
                     <p className="font-medium">Diário de Bordo</p>
                     <p className="text-xs text-sidebar-foreground/70">Lei 13.103/2015</p>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => handleNavigation('/freight')}
+                  className="w-full flex items-center gap-3 p-4 rounded-xl text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
+                >
+                  <Calculator className="h-5 w-5 text-sidebar-primary" />
+                  <div className="text-left">
+                    <p className="font-medium">Calculadora de Frete</p>
+                    <p className="text-xs text-sidebar-foreground/70">Análise ANTT e custos</p>
                   </div>
                 </button>
 

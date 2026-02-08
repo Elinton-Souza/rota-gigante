@@ -12,6 +12,7 @@ import Vehicle from "./pages/Vehicle";
 import Settings from "./pages/Settings";
 import POIs from "./pages/POIs";
 import DrivingLog from "./pages/DrivingLog";
+import Freight from "./pages/Freight";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -32,6 +33,7 @@ const App = () => (
               <Route path="/settings" element={<Settings />} />
               <Route path="/pois" element={<POIs />} />
               <Route path="/driving-log" element={<DrivingLog />} />
+              <Route path="/freight" element={<Freight />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
