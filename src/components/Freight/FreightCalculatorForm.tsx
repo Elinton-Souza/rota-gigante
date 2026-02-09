@@ -5,8 +5,9 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { MapPin, Fuel, CircleDollarSign, RotateCcw, Truck } from 'lucide-react';
+import { MapPin, Fuel, CircleDollarSign, RotateCcw, Truck, Route } from 'lucide-react';
 import { CARGO_TYPE_FACTORS, type CargoType, DEFAULT_DIESEL_PRICE } from '@/lib/freightData';
+import { Badge } from '@/components/ui/badge';
 import type { FreightInput } from '@/hooks/useFreightCalculator';
 
 interface FreightCalculatorFormProps {
@@ -16,6 +17,7 @@ interface FreightCalculatorFormProps {
     fuelConsumption: number;
   };
   isVehicleConfigured: boolean;
+  importedDestination?: string | null;
   onUpdateInput: (updates: Partial<FreightInput>) => void;
   onSetDistance: (distance: number) => void;
   onReset: () => void;
@@ -25,6 +27,7 @@ const FreightCalculatorForm: React.FC<FreightCalculatorFormProps> = ({
   input,
   vehicleData,
   isVehicleConfigured,
+  importedDestination,
   onUpdateInput,
   onSetDistance,
   onReset,
@@ -50,6 +53,19 @@ const FreightCalculatorForm: React.FC<FreightCalculatorFormProps> = ({
             </p>
           </div>
         </div>
+
+        {/* Imported route badge */}
+        {importedDestination && input.distanceKm > 0 && (
+          <div className="flex items-center gap-2 p-3 rounded-lg bg-primary/10 border border-primary/20">
+            <Route className="h-4 w-4 text-primary shrink-0" />
+            <span className="text-sm text-foreground">
+              Rota para <strong>{importedDestination}</strong>
+            </span>
+            <Badge variant="secondary" className="ml-auto">
+              {input.distanceKm} km
+            </Badge>
+          </div>
+        )}
 
         {/* Distância */}
         <div className="space-y-2">

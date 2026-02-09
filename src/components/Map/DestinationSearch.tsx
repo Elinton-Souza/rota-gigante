@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Navigation, MapPin, Loader2, Truck, History, Building2 } from 'lucide-react';
+import { Search, Navigation, MapPin, Loader2, Truck, History, Building2, Calculator } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useGeocode, GeocodeSuggestion } from '@/hooks/useGeocode';
@@ -8,6 +8,7 @@ import { NavigationRoute, RouteStep } from '@/hooks/useNavigation';
 import { useSuggestedDestinations } from '@/hooks/useSuggestedDestinations';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { useNavigate } from 'react-router-dom';
 
 interface DestinationSearchProps {
   onStartNavigation: (route: NavigationRoute) => void;
@@ -25,6 +26,8 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
   const [selectedDestination, setSelectedDestination] = useState<GeocodeSuggestion | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [calculatedRoute, setCalculatedRoute] = useState<{ distance: number; destination: string } | null>(null);
+  const navigate = useNavigate();
 
   // Photon API returns coordinates directly - debounce 500ms for rate limiting
   const { query, setQuery, suggestions, isLoading, clearSuggestions } = useGeocode({
@@ -185,6 +188,12 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
           coordinates: selectedDestination.coordinates,
         },
       };
+
+      // Store calculated route for freight button
+      setCalculatedRoute({
+        distance: Math.round(data.distance / 1000),
+        destination: selectedDestination.name,
+      });
 
       // Save to history before starting navigation
       await saveToHistory({
@@ -405,12 +414,12 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
         )}
       </div>
 
-      {/* Action Button */}
+      {/* Action Buttons */}
       <motion.div
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.5 }}
-        className="mt-auto pt-6"
+        className="mt-auto pt-6 space-y-3"
       >
         <Button
           variant="touch"
@@ -430,6 +439,17 @@ const DestinationSearch: React.FC<DestinationSearchProps> = ({
             </>
           )}
         </Button>
+
+        {calculatedRoute && (
+          <Button
+            variant="outline"
+            className="w-full h-12"
+            onClick={() => navigate(`/freight?distance=${calculatedRoute.distance}&destination=${encodeURIComponent(calculatedRoute.destination)}`)}
+          >
+            <Calculator className="h-5 w-5" />
+            Calcular Frete • {calculatedRoute.distance} km
+          </Button>
+        )}
       </motion.div>
     </div>
   );
