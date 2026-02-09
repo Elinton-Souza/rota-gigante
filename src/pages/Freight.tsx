@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Calculator, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,6 +12,9 @@ import ANTTReferenceCard from '@/components/Freight/ANTTReferenceCard';
 
 const Freight: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const importedDistance = searchParams.get('distance');
+  const importedDestination = searchParams.get('destination');
   const { user, loading } = useAuth();
   const {
     input,
@@ -22,6 +25,14 @@ const Freight: React.FC = () => {
     resetInput,
     isVehicleConfigured,
   } = useFreightCalculator();
+
+  // Pre-fill distance from route query params
+  React.useEffect(() => {
+    if (importedDistance) {
+      setDistance(Number(importedDistance));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Redirect to auth if not logged in
   React.useEffect(() => {
@@ -91,6 +102,7 @@ const Freight: React.FC = () => {
                 input={input}
                 vehicleData={vehicleData}
                 isVehicleConfigured={isVehicleConfigured}
+                importedDestination={importedDestination}
                 onUpdateInput={updateInput}
                 onSetDistance={setDistance}
                 onReset={resetInput}
