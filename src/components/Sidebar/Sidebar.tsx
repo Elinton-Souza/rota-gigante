@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Truck, Settings, LogOut, Moon, Sun, Monitor, User, MapPin, BookOpen, Calculator } from 'lucide-react';
+import { X, Truck, Settings, LogOut, Moon, Sun, Monitor, User, MapPin, BookOpen, Calculator, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -114,6 +114,17 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                   <div className="text-left">
                     <p className="font-medium">Calculadora de Frete</p>
                     <p className="text-xs text-sidebar-foreground/70">Análise ANTT e custos</p>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => handleNavigation('/community')}
+                  className="w-full flex items-center gap-3 p-4 rounded-xl text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
+                >
+                  <Users className="h-5 w-5 text-sidebar-primary" />
+                  <div className="text-left">
+                    <p className="font-medium">Rede da Estrada</p>
+                    <p className="text-xs text-sidebar-foreground/70">Feed e chat entre motoristas</p>
                   </div>
                 </button>
 
