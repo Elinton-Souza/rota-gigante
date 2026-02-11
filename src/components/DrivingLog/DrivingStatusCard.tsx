@@ -1,9 +1,10 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Play, Pause, Coffee, Clock, Timer, TrendingUp } from 'lucide-react';
+import { Play, Pause, Coffee, Clock, Timer, TrendingUp, BedDouble } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useDrivingLog, DRIVING_LIMITS } from '@/hooks/useDrivingLog';
+import { useNavigate } from 'react-router-dom';
 
 const formatMinutes = (minutes: number): string => {
   const hours = Math.floor(minutes / 60);
@@ -19,6 +20,7 @@ interface DrivingStatusCardProps {
 }
 
 const DrivingStatusCard: React.FC<DrivingStatusCardProps> = ({ compact = false }) => {
+  const navigate = useNavigate();
   const {
     isDriving,
     continuousDrivingMinutes,
@@ -166,6 +168,18 @@ const DrivingStatusCard: React.FC<DrivingStatusCardProps> = ({ compact = false }
           Pausa 30min
         </Button>
       </div>
+
+      {/* Rest Mode Button */}
+      {!isDriving && (
+        <Button
+          variant="outline"
+          className="w-full mt-3 border-sky-200 text-sky-700 hover:bg-sky-50"
+          onClick={() => navigate('/rest-mode')}
+        >
+          <BedDouble className="h-4 w-4 mr-2" />
+          Ativar Modo Descanso
+        </Button>
+      )}
 
       {/* Info Footer */}
       <div className="mt-4 pt-4 border-t border-border">
