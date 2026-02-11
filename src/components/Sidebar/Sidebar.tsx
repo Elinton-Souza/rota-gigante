@@ -1,12 +1,13 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Truck, Settings, LogOut, Moon, Sun, Monitor, User, MapPin, BookOpen, Calculator, Users } from 'lucide-react';
+import { X, Truck, Settings, LogOut, Moon, Sun, Monitor, User, MapPin, BookOpen, Calculator, Users, BedDouble } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useProfile } from '@/hooks/useProfile';
 import { useNavigate } from 'react-router-dom';
 import DrivingStatusCard from '@/components/DrivingLog/DrivingStatusCard';
+import { useDrivingLog } from '@/hooks/useDrivingLog';
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
@@ -16,6 +17,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const { user, signOut } = useAuth();
   const { theme, setTheme, actualTheme } = useTheme();
   const { profile, isVehicleConfigured } = useProfile();
+  const { isDriving } = useDrivingLog();
   const navigate = useNavigate();
 
   const handleNavigation = (path: string) => {
@@ -127,6 +129,19 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                     <p className="text-xs text-sidebar-foreground/70">Feed e chat entre motoristas</p>
                   </div>
                 </button>
+
+                {!isDriving && (
+                  <button
+                    onClick={() => handleNavigation('/rest-mode')}
+                    className="w-full flex items-center gap-3 p-4 rounded-xl text-sidebar-foreground hover:bg-sidebar-accent transition-colors bg-sky-50/50 dark:bg-sky-950/20"
+                  >
+                    <BedDouble className="h-5 w-5 text-sky-500" />
+                    <div className="text-left">
+                      <p className="font-medium">Modo Descanso</p>
+                      <p className="text-xs text-sidebar-foreground/70">Relaxe durante a parada</p>
+                    </div>
+                  </button>
+                )}
 
                 <button
                   onClick={() => handleNavigation('/vehicle')}

@@ -14,6 +14,7 @@ import POIs from "./pages/POIs";
 import DrivingLog from "./pages/DrivingLog";
 import Freight from "./pages/Freight";
 import Community from "./pages/Community";
+import RestMode from "./pages/RestMode";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -36,6 +37,7 @@ const App = () => (
               <Route path="/driving-log" element={<DrivingLog />} />
               <Route path="/freight" element={<Freight />} />
               <Route path="/community" element={<Community />} />
+              <Route path="/rest-mode" element={<RestMode />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
