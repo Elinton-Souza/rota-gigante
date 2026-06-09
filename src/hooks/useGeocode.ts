@@ -26,7 +26,7 @@ export const useGeocode = (options: UseGeocodeOptions = {}) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
-  const debounceRef = useRef<NodeJS.Timeout | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cacheRef = useRef<Map<string, GeocodeSuggestion[]>>(new Map());
 
   const search = useCallback(async (searchQuery: string) => {
